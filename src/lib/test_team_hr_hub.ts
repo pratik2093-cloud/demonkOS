@@ -165,10 +165,17 @@ async function runTeamHRHubQATest() {
     const targetCnt = contractors[0]
     const booked = bookContractor(targetCnt.id, "Aether Pro Drone Enclosure & CAD System")
     if (!booked || booked.availability !== "BOOKED") throw new Error("Failed to book contractor!")
-    console.log(`✅ Specialist Contractor Booked: "${booked.name}" for project "${booked.bookedProjectId}" (Rate: ₹${booked.hourlyRateINR}/hr)`)
+    // ─────────────────────────────────────────────────────────────────────────
+    // 7. CLEANUP TEMPORARY TEST DATA — ONLY PRATIK REMAINS
+    // ─────────────────────────────────────────────────────────────────────────
+    await supabase.from("attendance").delete().eq("id", attId)
+    await supabase.from("leave_requests").delete().eq("id", leaveId)
+    await supabase.from("users").delete().eq("id", newMemberId)
+    reconcileTeamMembers(dbUsers)
+    console.log("🧹 Cleaned up temporary test member — only Pratik remains in studio roster.")
 
     console.log("\n==========================================================================================")
-    console.log("🎉 TEAM & HR HUB DEEP COORDINATION TEST: 100% PASS")
+    console.log("🎉 TEAM & HR HUB DEEP COORDINATION TEST: 100% PASS (ONLY PRATIK PRESERVED)")
     console.log("==========================================================================================\n")
   } catch (err: any) {
     console.error("❌ Team & HR Hub QA Test Failed:", err)

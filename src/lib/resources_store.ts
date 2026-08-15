@@ -73,10 +73,10 @@ export type TeamMemberResource = TeamMemberDetailedProfile
 
 export const DEFAULT_TEAM_PROFILES: TeamMemberDetailedProfile[] = [
   {
-    id: "usr-dir-01",
+    id: "abe55fcd-5351-4ec6-b528-41c8ba192c0c",
     name: "Pratik Jagtap",
     role: "Studio Director & Principal Designer",
-    email: "pratik@studiodemonk.com",
+    email: "pratik.2093@gmail.com",
     phone: "+91 98230 11223",
     location: "Pune / Mumbai, IN",
     bio: "Principal design director leading creative direction across digital product, brand identity, and physical hardware experiences. 12+ years design craft.",
@@ -100,9 +100,8 @@ export const DEFAULT_TEAM_PROFILES: TeamMemberDetailedProfile[] = [
         capacityHours: 40,
         utilizationPct: 90,
         projects: [
-          { projectName: "Moksha Web Platform", hours: 16, role: "Design Direction" },
-          { projectName: "Apex Hardware CMF", hours: 12, role: "Physical CAD Review" },
-          { projectName: "Komorebi Brand Identity", hours: 8, role: "Strategy" },
+          { projectName: "Aether Pro Drone Enclosure & CAD System", hours: 20, role: "Design Direction" },
+          { projectName: "Studio Delivery Governance", hours: 16, role: "Principal Review" },
         ],
       },
       {
@@ -111,76 +110,8 @@ export const DEFAULT_TEAM_PROFILES: TeamMemberDetailedProfile[] = [
         capacityHours: 40,
         utilizationPct: 80,
         projects: [
-          { projectName: "Moksha Web Platform", hours: 18, role: "Handoff QC" },
-          { projectName: "Aura Brand Deck", hours: 14, role: "Direction" },
-        ],
-      },
-      {
-        weekLabel: "Week 3 (Sep 01 - 07)",
-        allocatedHours: 42,
-        capacityHours: 40,
-        utilizationPct: 105,
-        projects: [
-          { projectName: "Moksha Web Platform", hours: 20, role: "Live Demo" },
-          { projectName: "Apex Hardware CMF", hours: 16, role: "Tooling Review" },
-          { projectName: "New BD Discovery Call", hours: 6, role: "Pitch" },
-        ],
-      },
-      {
-        weekLabel: "Week 4 (Sep 08 - 14)",
-        allocatedHours: 28,
-        capacityHours: 40,
-        utilizationPct: 70,
-        projects: [
-          { projectName: "Aura Brand Deck", hours: 20, role: "Final Polish" },
-          { projectName: "Studio Vault Updates", hours: 8, role: "Governance" },
-        ],
-      },
-    ],
-    activeTask: {
-      taskName: "Figma Design Tokens QC",
-      projectName: "Moksha Web Platform",
-      isTimerRunning: true,
-      timerSeconds: 4320,
-    },
-  },
-  {
-    id: "usr-pm-01",
-    name: "Rohan Verma",
-    role: "Studio Project Manager",
-    email: "rohan@studiodemonk.com",
-    phone: "+91 98765 43210",
-    location: "Bengaluru, IN",
-    bio: "Technical PM orchestrating sprint cadences, client milestone deliverables, vendor procurement, and studio financial operations.",
-    department: "LEADERSHIP",
-    employmentType: "FULL_TIME",
-    hourlyRateINR: 2200,
-    hourlyRateUSD: 28,
-    weeklyCapacityHours: 40,
-    joinedDate: "2023-04-15",
-    skills: [
-      { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 18 },
-      { skillId: "sk-05", skillName: "Strategic Brand Positioning", category: "BRAND_IDENTITY", rating: 4, verifiedProjectsCount: 14 },
-    ],
-    weeklyAllocations: [
-      {
-        weekLabel: "Week 1 (Aug 18 - 24)",
-        allocatedHours: 38,
-        capacityHours: 40,
-        utilizationPct: 95,
-        projects: [
-          { projectName: "Moksha Web Platform", hours: 20, role: "Sprint Lead" },
-          { projectName: "Apex Hardware CMF", hours: 18, role: "Vendor Logistics" },
-        ],
-      },
-      {
-        weekLabel: "Week 2 (Aug 25 - 31)",
-        allocatedHours: 40,
-        capacityHours: 40,
-        utilizationPct: 100,
-        projects: [
-          { projectName: "Moksha Web Platform", hours: 22, role: "Milestone 2 Invoicing" },
-          { projectName: "Komorebi Brand Identity", hours: 18, role: "Client Comms" },
+          { projectName: "Aether Pro Drone Enclosure & CAD System", hours: 18, role: "Tooling Handoff" },
+          { projectName: "New BD Client Scoping", hours: 14, role: "Direction" },
         ],
       },
       {
@@ -189,149 +120,26 @@ export const DEFAULT_TEAM_PROFILES: TeamMemberDetailedProfile[] = [
         capacityHours: 40,
         utilizationPct: 87.5,
         projects: [
-          { projectName: "Apex Hardware CMF", hours: 20, role: "SLA Tracking" },
-          { projectName: "Aura Brand Deck", hours: 15, role: "Timeline Review" },
+          { projectName: "Aether Pro Drone Enclosure & CAD System", hours: 20, role: "Final SLA Sign-off" },
+          { projectName: "Studio Financials Review", hours: 15, role: "Leadership" },
         ],
       },
       {
         weekLabel: "Week 4 (Sep 08 - 14)",
-        allocatedHours: 30,
-        capacityHours: 40,
-        utilizationPct: 75,
-        projects: [
-          { projectName: "Moksha Web Platform", hours: 15, role: "Final SOW Signoff" },
-          { projectName: "Aura Brand Deck", hours: 15, role: "Handoff" },
-        ],
-      },
-    ],
-    activeTask: {
-      taskName: "Milestone 2 Invoice Dispatch",
-      projectName: "Moksha Web Platform",
-      isTimerRunning: true,
-      timerSeconds: 1800,
-    },
-  },
-  {
-    id: "usr-des-01",
-    name: "Ananya Iyer",
-    role: "Senior Product & UI/UX Designer",
-    email: "ananya@studiodemonk.com",
-    phone: "+91 99123 45678",
-    location: "Pune, IN",
-    bio: "Senior product designer specializing in complex SaaS platforms, responsive token design systems, and micro-interactions.",
-    department: "DIGITAL",
-    employmentType: "FULL_TIME",
-    hourlyRateINR: 2000,
-    hourlyRateUSD: 25,
-    weeklyCapacityHours: 40,
-    joinedDate: "2023-08-01",
-    skills: [
-      { skillId: "sk-01", skillName: "Figma Design Systems & Tokens", category: "DIGITAL_UIUX", rating: 5, verifiedProjectsCount: 19 },
-      { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 5, verifiedProjectsCount: 16 },
-      { skillId: "sk-03", skillName: "Mobile App (iOS / Android) UI", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 12 },
-      { skillId: "sk-04", skillName: "Interactive Prototyping (ProtoPie/Framer)", category: "DIGITAL_UIUX", rating: 5, verifiedProjectsCount: 15 },
-    ],
-    weeklyAllocations: [
-      {
-        weekLabel: "Week 1 (Aug 18 - 24)",
-        allocatedHours: 44,
-        capacityHours: 40,
-        utilizationPct: 110,
-        projects: [
-          { projectName: "Moksha Web Platform", hours: 32, role: "Core Responsive UI" },
-          { projectName: "Aura Brand Deck", hours: 12, role: "Design System Tokens" },
-        ],
-      },
-      {
-        weekLabel: "Week 2 (Aug 25 - 31)",
-        allocatedHours: 38,
-        capacityHours: 40,
-        utilizationPct: 95,
-        projects: [
-          { projectName: "Moksha Web Platform", hours: 30, role: "Micro-interactions" },
-          { projectName: "Aura Brand Deck", hours: 8, role: "Iconography" },
-        ],
-      },
-      {
-        weekLabel: "Week 3 (Sep 01 - 07)",
-        allocatedHours: 36,
-        capacityHours: 40,
-        utilizationPct: 90,
-        projects: [{ projectName: "Moksha Web Platform", hours: 36, role: "Prototype Assembly" }],
-      },
-      {
-        weekLabel: "Week 4 (Sep 08 - 14)",
-        allocatedHours: 24,
-        capacityHours: 40,
-        utilizationPct: 60,
-        projects: [{ projectName: "Aura Brand Deck", hours: 24, role: "Asset Handoff" }],
-      },
-    ],
-    activeTask: {
-      taskName: "High-Fidelity Dashboard Screens",
-      projectName: "Moksha Web Platform",
-      isTimerRunning: true,
-      timerSeconds: 6120,
-    },
-  },
-  {
-    id: "usr-cad-01",
-    name: "Vikram Sen",
-    role: "Industrial Hardware CAD Specialist",
-    email: "vikram@studiodemonk.com",
-    phone: "+91 97654 32109",
-    location: "Bengaluru, IN",
-    bio: "Industrial designer and mechanical CAD engineer with deep expertise in SolidWorks parametric modeling, DFM, tooling draft angles, and rapid SLA 3D printing.",
-    department: "HARDWARE",
-    employmentType: "FULL_TIME",
-    hourlyRateINR: 2400,
-    hourlyRateUSD: 30,
-    weeklyCapacityHours: 40,
-    joinedDate: "2024-02-15",
-    skills: [
-      { skillId: "sk-09", skillName: "SolidWorks & Rhino Parametric CAD", category: "INDUSTRIAL_CAD", rating: 5, verifiedProjectsCount: 24 },
-      { skillId: "sk-10", skillName: "CMF Material & Finish Specification", category: "INDUSTRIAL_CAD", rating: 5, verifiedProjectsCount: 18 },
-      { skillId: "sk-11", skillName: "DFM (Design for Manufacturing) Analysis", category: "INDUSTRIAL_CAD", rating: 5, verifiedProjectsCount: 20 },
-      { skillId: "sk-12", skillName: "SLA / SLS Rapid Prototyping", category: "INDUSTRIAL_CAD", rating: 4, verifiedProjectsCount: 15 },
-    ],
-    weeklyAllocations: [
-      {
-        weekLabel: "Week 1 (Aug 18 - 24)",
-        allocatedHours: 35,
-        capacityHours: 40,
-        utilizationPct: 87.5,
-        projects: [{ projectName: "Apex Hardware CMF", hours: 35, role: "SolidWorks Enclosure Model" }],
-      },
-      {
-        weekLabel: "Week 2 (Aug 25 - 31)",
-        allocatedHours: 45,
-        capacityHours: 40,
-        utilizationPct: 112.5,
-        projects: [
-          { projectName: "Apex Hardware CMF", hours: 35, role: "Draft Angle Analysis" },
-          { projectName: "SLA Prototype Testing", hours: 10, role: "3D Print Fit Test" },
-        ],
-      },
-      {
-        weekLabel: "Week 3 (Sep 01 - 07)",
         allocatedHours: 28,
         capacityHours: 40,
         utilizationPct: 70,
-        projects: [{ projectName: "Apex Hardware CMF", hours: 28, role: "STEP / IGES Production Export" }],
-      },
-      {
-        weekLabel: "Week 4 (Sep 08 - 14)",
-        allocatedHours: 20,
-        capacityHours: 40,
-        utilizationPct: 50,
-        projects: [{ projectName: "Apex Hardware CMF", hours: 20, role: "Tooling Vendor QA" }],
+        projects: [
+          { projectName: "Studio Vault Governance", hours: 20, role: "Design Systems" },
+          { projectName: "Quarterly Studio Planning", hours: 8, role: "Direction" },
+        ],
       },
     ],
     activeTask: {
-      taskName: "Anodized Aluminium Enclosure CAD",
-      projectName: "Apex Hardware CMF",
-      isTimerRunning: false,
-      timerSeconds: 0,
+      taskName: "Hardware Architecture Brief & SLA Tolerance Review",
+      projectName: "Aether Pro Drone Enclosure & CAD System",
+      isTimerRunning: true,
+      timerSeconds: 3600,
     },
   },
 ]
@@ -439,11 +247,14 @@ export const DEFAULT_CONTRACTORS: ContractorProfile[] = [
 ]
 
 // In-Memory reactive state
-let memoryProfiles = [...DEFAULT_TEAM_PROFILES]
-let memoryContractors = [...DEFAULT_CONTRACTORS]
+let memoryProfiles: TeamMemberDetailedProfile[] = [...DEFAULT_TEAM_PROFILES]
+let memoryContractors: ContractorProfile[] = [...DEFAULT_CONTRACTORS]
 
 export function reconcileTeamMembers(dbUsers: any[]): TeamMemberDetailedProfile[] {
   if (!dbUsers || dbUsers.length === 0) return memoryProfiles
+
+  // Build reconciled profiles strictly from active DB users
+  const reconciled: TeamMemberDetailedProfile[] = []
 
   dbUsers.forEach(u => {
     const existing = memoryProfiles.find(
@@ -455,6 +266,7 @@ export function reconcileTeamMembers(dbUsers: any[]): TeamMemberDetailedProfile[
       existing.role = u.role || existing.role
       existing.email = u.email || existing.email
       existing.id = u.id // ensure matching DB id
+      reconciled.push(existing)
     } else {
       const isDirector = u.role === "DIRECTOR"
       const isPM = u.role === "PM"
@@ -486,10 +298,11 @@ export function reconcileTeamMembers(dbUsers: any[]): TeamMemberDetailedProfile[
           { weekLabel: "Week 4 (Sep 08 - 14)", allocatedHours: 25, capacityHours: 40, utilizationPct: 62.5, projects: [{ projectName: "Studio Projects", hours: 25, role: "Core Execution" }] },
         ],
       }
-      memoryProfiles.push(newProf)
+      reconciled.push(newProf)
     }
   })
 
+  memoryProfiles = reconciled
   return memoryProfiles
 }
 
@@ -507,31 +320,7 @@ export function getMemberProfile(id: string): TeamMemberDetailedProfile | undefi
   )
   if (found) return found
 
-  // If not found, synthesize and store
-  const synth: TeamMemberDetailedProfile = {
-    id,
-    name: "Studio Member",
-    role: "Designer",
-    email: "",
-    department: "DIGITAL",
-    employmentType: "FULL_TIME",
-    hourlyRateINR: 2000,
-    hourlyRateUSD: 25,
-    weeklyCapacityHours: 40,
-    joinedDate: "2024-01-01",
-    skills: [
-      { skillId: "sk-01", skillName: "Figma Design Systems & Tokens", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 3 },
-      { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 2 },
-    ],
-    weeklyAllocations: [
-      { weekLabel: "Week 1 (Aug 18 - 24)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
-      { weekLabel: "Week 2 (Aug 25 - 31)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
-      { weekLabel: "Week 3 (Sep 01 - 07)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
-      { weekLabel: "Week 4 (Sep 08 - 14)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
-    ],
-  }
-  memoryProfiles.push(synth)
-  return synth
+  return memoryProfiles[0] || DEFAULT_TEAM_PROFILES[0]
 }
 
 export function updateMemberProfile(

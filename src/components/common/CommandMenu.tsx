@@ -62,10 +62,7 @@ export function CommandMenu() {
     { id: "t-04", title: "Packaging Dieline Drafting", subtitle: "Komorebi Brand Identity · Todo", category: "TASKS", href: "/dashboard/work" },
 
     // Team Members
-    { id: "tm-01", title: "Pratik Jagtap", subtitle: "Studio Director & Principal Designer", category: "TEAM", href: "/dashboard/team/usr-dir-01" },
-    { id: "tm-02", title: "Ananya Iyer", subtitle: "Senior Product & UI/UX Designer", category: "TEAM", href: "/dashboard/team/usr-des-01" },
-    { id: "tm-03", title: "Vikram Sen", subtitle: "Industrial Hardware CAD Specialist", category: "TEAM", href: "/dashboard/team/usr-cad-01" },
-    { id: "tm-04", title: "Rohan Verma", subtitle: "Studio Project Manager", category: "TEAM", href: "/dashboard/team/usr-pm-01" },
+    { id: "tm-01", title: "Pratik Jagtap", subtitle: "Studio Director & Principal Designer", category: "TEAM", href: "/dashboard/team/abe55fcd-5351-4ec6-b528-41c8ba192c0c" },
   ]
 
   const filteredItems = items.filter(item => {
