@@ -24,12 +24,15 @@ import {
   Search,
   CheckCircle2,
   UserCheck,
+  UserPlus,
+  Plus,
   X,
   Layers,
   Compass,
   Cpu,
   Palette,
   Award,
+  Loader2,
 } from "lucide-react"
 import { formatINR } from "@/lib/pricing"
 
@@ -49,6 +52,20 @@ export function SkillMatrixView({ members = [], projects = [] }: SkillMatrixView
   })
   const [isBooking, setIsBooking] = useState(false)
   const [bookedSuccess, setBookedSuccess] = useState<string | null>(null)
+
+  // Add Contractor Modal State
+  const [showAddContractor, setShowAddContractor] = useState(false)
+  const [newCntName, setNewCntName] = useState("")
+  const [newCntTitle, setNewCntTitle] = useState("")
+  const [newCntPillar, setNewCntPillar] = useState<DesignPillar>("DIGITAL_DESIGN")
+  const [newCntRateINR, setNewCntRateINR] = useState<number>(2500)
+  const [newCntRateUSD, setNewCntRateUSD] = useState<number>(32)
+  const [newCntSkills, setNewCntSkills] = useState("")
+  const [newCntLocation, setNewCntLocation] = useState("Bengaluru, IN (Remote)")
+  const [newCntEmail, setNewCntEmail] = useState("")
+  const [newCntPortfolio, setNewCntPortfolio] = useState("")
+  const [isAddingCnt, setIsAddingCnt] = useState(false)
+  const [addCntError, setAddCntError] = useState("")
 
   const filteredContractors = contractors.filter(cnt => {
     const matchSearch =
@@ -88,6 +105,60 @@ export function SkillMatrixView({ members = [], projects = [] }: SkillMatrixView
       console.error("Failed to book contractor:", err)
     } finally {
       setIsBooking(false)
+    }
+  }
+
+  const handleAddContractorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newCntName.trim() || !newCntTitle.trim() || !newCntRateINR) {
+      setAddCntError("Name, title, and rate are required.")
+      return
+    }
+    setAddCntError("")
+    setIsAddingCnt(true)
+
+    try {
+      const parsedSkills = newCntSkills
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean)
+
+      const res = await fetch("/api/resources/contractors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "ADD",
+          name: newCntName.trim(),
+          title: newCntTitle.trim(),
+          primaryPillar: newCntPillar,
+          hourlyRateINR: Number(newCntRateINR),
+          hourlyRateUSD: Number(newCntRateUSD),
+          skills: parsedSkills.length > 0 ? parsedSkills : [newCntTitle.trim()],
+          location: newCntLocation.trim(),
+          email: newCntEmail.trim(),
+          portfolioUrl: newCntPortfolio.trim(),
+        }),
+      })
+
+      if (res.ok) {
+        const created = await res.json()
+        setContractors(prev => [created, ...prev])
+        setBookedSuccess(`Specialist Contractor "${created.name}" registered in network!`)
+        setShowAddContractor(false)
+        setNewCntName("")
+        setNewCntTitle("")
+        setNewCntSkills("")
+        setNewCntEmail("")
+        setNewCntPortfolio("")
+        setTimeout(() => setBookedSuccess(null), 3500)
+      } else {
+        const err = await res.json()
+        setAddCntError(err.error || "Failed to register contractor.")
+      }
+    } catch (err: any) {
+      setAddCntError("Network error. Please try again.")
+    } finally {
+      setIsAddingCnt(false)
     }
   }
 
@@ -487,14 +558,23 @@ export function SkillMatrixView({ members = [], projects = [] }: SkillMatrixView
             </CardTitle>
             <CardDescription>On-demand specialist design talent available for project stage allocation</CardDescription>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              placeholder="Search by skill, name, role..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-8 h-8 text-xs bg-slate-950 border-slate-800"
-            />
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <div className="relative w-full sm:w-60">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Search by skill, name, role..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="pl-8 h-8 text-xs bg-slate-950 border-slate-800"
+              />
+            </div>
+            <Button
+              size="sm"
+              onClick={() => setShowAddContractor(true)}
+              className="h-8 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 shrink-0 shadow-sm"
+            >
+              <UserPlus className="h-3.5 w-3.5" /> Add Specialist Contractor
+            </Button>
           </div>
         </CardHeader>
         <CardContent className="p-5">
@@ -549,6 +629,163 @@ export function SkillMatrixView({ members = [], projects = [] }: SkillMatrixView
           </div>
         </CardContent>
       </Card>
+
+      {/* Add Specialist Contractor Modal */}
+      {showAddContractor && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setShowAddContractor(false)}
+        >
+          <div
+            className="bg-slate-900 border border-primary/50 shadow-2xl rounded-2xl max-w-lg w-full p-6 space-y-4 text-foreground animate-in zoom-in-95 duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-border/40">
+              <div>
+                <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-primary" /> Register Specialist Contractor
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Add a vetted freelance designer or engineer to the studio network
+                </p>
+              </div>
+              <button onClick={() => setShowAddContractor(false)} className="p-1 rounded-lg text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddContractorSubmit} className="space-y-4 text-xs">
+              {addCntError && (
+                <div className="p-2.5 text-xs bg-destructive/10 border border-destructive/20 text-destructive rounded-md">
+                  {addCntError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Full Name *</Label>
+                  <Input
+                    placeholder="e.g. Liam Vance"
+                    value={newCntName}
+                    onChange={e => setNewCntName(e.target.value)}
+                    required
+                    className="h-8 text-xs bg-slate-950"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Professional Title / Specialty *</Label>
+                  <Input
+                    placeholder="e.g. Creative Three.js & WebGL Developer"
+                    value={newCntTitle}
+                    onChange={e => setNewCntTitle(e.target.value)}
+                    required
+                    className="h-8 text-xs bg-slate-950"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Primary Discipline Pillar *</Label>
+                  <select
+                    value={newCntPillar}
+                    onChange={e => setNewCntPillar(e.target.value as DesignPillar)}
+                    className="w-full h-8 rounded-md border border-input bg-slate-950 px-2.5 text-xs text-foreground"
+                  >
+                    <option value="DIGITAL_DESIGN">Digital Design</option>
+                    <option value="PRODUCT_DESIGN">Product Design</option>
+                    <option value="BRAND_DESIGN">Brand Design</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Location</Label>
+                  <Input
+                    placeholder="e.g. Bengaluru, IN (Remote)"
+                    value={newCntLocation}
+                    onChange={e => setNewCntLocation(e.target.value)}
+                    className="h-8 text-xs bg-slate-950"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Billing Rate (INR/hour) *</Label>
+                  <Input
+                    type="number"
+                    placeholder="2800"
+                    value={newCntRateINR}
+                    onChange={e => {
+                      const inr = Number(e.target.value)
+                      setNewCntRateINR(inr)
+                      setNewCntRateUSD(Math.round(inr / 80))
+                    }}
+                    required
+                    className="h-8 text-xs bg-slate-950 font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Billing Rate (USD/hour)</Label>
+                  <Input
+                    type="number"
+                    placeholder="35"
+                    value={newCntRateUSD}
+                    onChange={e => setNewCntRateUSD(Number(e.target.value))}
+                    className="h-8 text-xs bg-slate-950 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">Core Capabilities &amp; Skills (Comma separated)</Label>
+                <Input
+                  placeholder="e.g. Three.js & WebGL, Interaction Design, Wireframing & Prototyping"
+                  value={newCntSkills}
+                  onChange={e => setNewCntSkills(e.target.value)}
+                  className="h-8 text-xs bg-slate-950"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Email Address</Label>
+                  <Input
+                    type="email"
+                    placeholder="liam.vance@freelance.network"
+                    value={newCntEmail}
+                    onChange={e => setNewCntEmail(e.target.value)}
+                    className="h-8 text-xs bg-slate-950"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Portfolio / GitHub / Behance URL</Label>
+                  <Input
+                    placeholder="https://github.com/liam-vance"
+                    value={newCntPortfolio}
+                    onChange={e => setNewCntPortfolio(e.target.value)}
+                    className="h-8 text-xs bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-border/30">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddContractor(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isAddingCnt}
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold flex items-center gap-1.5"
+                >
+                  {isAddingCnt ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
+                  Register in Network
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Booking Modal */}
       {bookingContractor && (

@@ -700,6 +700,24 @@ export function getContractors(): ContractorProfile[] {
   return memoryContractors
 }
 
+export function addContractor(contractor: Omit<ContractorProfile, "id">): ContractorProfile {
+  const newContractor: ContractorProfile = {
+    id: `cnt-${Date.now()}`,
+    ...contractor,
+    rating: contractor.rating || 5.0,
+    completedProjectsCount: contractor.completedProjectsCount || 0,
+    availability: contractor.availability || "AVAILABLE_NOW",
+  }
+  memoryContractors = [newContractor, ...memoryContractors]
+  return newContractor
+}
+
+export function deleteContractor(id: string): boolean {
+  const initialLen = memoryContractors.length
+  memoryContractors = memoryContractors.filter(c => c.id !== id)
+  return memoryContractors.length < initialLen
+}
+
 export function bookContractor(contractorId: string, projectId: string): ContractorProfile | null {
   const cnt = memoryContractors.find(c => c.id === contractorId)
   if (!cnt) return null

@@ -1,5 +1,13 @@
 import { createClient } from "@supabase/supabase-js"
-import { reconcileTeamMembers, getMemberProfile, updateMemberProfile, getContractors, bookContractor } from "./resources_store"
+import {
+  reconcileTeamMembers,
+  getMemberProfile,
+  updateMemberProfile,
+  getContractors,
+  addContractor,
+  deleteContractor,
+  bookContractor,
+} from "./resources_store"
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://zrinrtobzklsqjcuyjms.supabase.co"
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpyaW5ydG9iemtsc3FqY3V5am1zIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MzI1MjA4NywiZXhwIjoyMDk4ODI4MDg3fQ.vEBKH17LHehWNmu3ipjepCM7a05xhpXaH1uQJbIu0iY"
@@ -162,13 +170,32 @@ async function runTeamHRHubQATest() {
     console.log(`✅ Member Profile Updated: Rate = ₹${updatedProf.hourlyRateINR}/hr ($${updatedProf.hourlyRateUSD}/hr), Capabilities Count = ${updatedProf.skills.length}`)
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 6. TEST SPECIALIST CONTRACTOR BOOKING FOR STUDIO PROJECTS
+    // 6. TEST SPECIALIST CONTRACTOR REGISTRATION & BOOKING
     // ─────────────────────────────────────────────────────────────────────────
-    console.log("\n6. Testing Specialist Contractor Booking...")
-    const contractors = getContractors()
-    const targetCnt = contractors[0]
-    const booked = bookContractor(targetCnt.id, "Aether Pro Drone Enclosure & CAD System")
+    console.log("\n6. Testing Specialist Contractor Registration & Booking...")
+    const newCnt = addContractor({
+      name: `Liam Vance (${timestamp})`,
+      title: "Senior Three.js / WebGL Creative Developer",
+      location: "Bengaluru, IN (Remote)",
+      hourlyRateINR: 3200,
+      hourlyRateUSD: 40,
+      primaryPillar: "DIGITAL_DESIGN",
+      skills: ["Design for Emerging Technologies", "Three.js & WebGL 3D Interactive"],
+      availability: "AVAILABLE_NOW",
+      rating: 5.0,
+      completedProjectsCount: 12,
+      portfolioUrl: "https://github.com/liam-vance",
+      email: "liam@freelance.network",
+    })
+    console.log(`✅ Specialist Contractor Registered: "${newCnt.name}" (Rate: ₹${newCnt.hourlyRateINR}/hr)`)
+
+    const booked = bookContractor(newCnt.id, "Aether Pro Drone Enclosure & CAD System")
     if (!booked || booked.availability !== "BOOKED") throw new Error("Failed to book contractor!")
+    console.log(`✅ Specialist Contractor Booked: "${booked.name}" for project "${booked.bookedProjectId}"`)
+
+    // Clean up temporary contractor
+    deleteContractor(newCnt.id)
+
     // ─────────────────────────────────────────────────────────────────────────
     // 7. CLEANUP TEMPORARY TEST DATA — ONLY PRATIK REMAINS
     // ─────────────────────────────────────────────────────────────────────────
