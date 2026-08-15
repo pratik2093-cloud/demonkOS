@@ -29,6 +29,7 @@ export async function updateSession(request: NextRequest) {
     '/auth/callback',
     '/auth/error',
     '/share',
+    '/api',
     '/icons',
     '/manifest.webmanifest',
     '/sw.js',
