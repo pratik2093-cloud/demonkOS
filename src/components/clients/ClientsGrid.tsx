@@ -375,66 +375,185 @@ export function ClientsGrid({ initialClients, role }: { initialClients: Client[]
         <AddClientDialog onAdd={c => setClients(prev => [c, ...prev])} onClose={() => setShowAdd(false)} />
       )}
 
-      {/* Client detail drawer */}
+      {/* ── CLIENT DETAIL SLIDE-OVER DRAWER (SOLID OPAQUE SURFACE) ── */}
       {selected && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex justify-end" onClick={() => setSelected(null)}>
-          <div className="bg-card w-full max-w-sm h-full overflow-y-auto p-5 space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base">{selected.name}</h3>
-              <button onClick={() => setSelected(null)}><X className="h-4 w-4 text-muted-foreground" /></button>
-            </div>
+        <div
+          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-end animate-in fade-in duration-200"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="bg-slate-900 border-l border-slate-800 w-full max-w-md h-full overflow-y-auto p-6 space-y-6 shadow-2xl text-foreground animate-in slide-in-from-right duration-300 flex flex-col justify-between"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="space-y-5">
+              {/* Header */}
+              <div className="flex items-start justify-between border-b border-slate-800 pb-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-bold text-lg text-foreground">{selected.name}</h3>
+                    <span className={cn("text-[10px] font-bold px-2.5 py-0.5 rounded-full", (STAGE_COLORS[selected.relationship_stage] ?? STAGE_COLORS.PROSPECT).bg, (STAGE_COLORS[selected.relationship_stage] ?? STAGE_COLORS.PROSPECT).text)}>
+                      {selected.relationship_stage}
+                    </span>
+                  </div>
+                  {selected.industry && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <Building2 className="h-3.5 w-3.5 text-primary" /> {selected.industry}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="p-1.5 rounded-lg hover:bg-slate-800 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
 
-            {/* Stage selector */}
-            {canEdit && (
-              <div>
-                <p className="text-xs text-muted-foreground mb-2">Relationship Stage</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {["PROSPECT", "ONBOARDED", "ACTIVE", "RETAINED", "CHURNED"].map(s => {
-                    const sc = STAGE_COLORS[s]
-                    return (
-                      <button key={s} onClick={() => { updateStage(selected.id, s); setSelected(p => p ? { ...p, relationship_stage: s } : null) }}
-                        className={cn("text-[10px] px-2.5 py-1 rounded-full font-semibold transition-all border",
-                          selected.relationship_stage === s ? cn(sc.bg, sc.text, "border-transparent") : "border-border/40 text-muted-foreground hover:border-primary/40")}>
-                        {s}
-                      </button>
-                    )
-                  })}
+              {/* Primary BD Action Bar */}
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href={`/dashboard/deals?clientId=${selected.id}&clientName=${encodeURIComponent(selected.name)}`}
+                  className="w-full"
+                >
+                  <Button size="sm" className="w-full h-9 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md">
+                    <FileText className="h-3.5 w-3.5" /> + New Deal / Brief
+                  </Button>
+                </Link>
+                <Link
+                  href={`/dashboard/projects/new?clientId=${selected.id}`}
+                  className="w-full"
+                >
+                  <Button size="sm" variant="outline" className="w-full h-9 border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-800">
+                    <TrendingUp className="h-3.5 w-3.5 text-emerald-400" /> Spawn Project
+                  </Button>
+                </Link>
+              </div>
+
+              {/* Relationship Stage Selector */}
+              {canEdit && (
+                <div className="space-y-2 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+                    Lifecycle Pipeline Stage
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {["PROSPECT", "ONBOARDED", "ACTIVE", "RETAINED", "CHURNED"].map(s => {
+                      const sc = STAGE_COLORS[s] ?? STAGE_COLORS.PROSPECT
+                      const isSelected = selected.relationship_stage === s
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => {
+                            updateStage(selected.id, s)
+                            setSelected(p => p ? { ...p, relationship_stage: s } : null)
+                          }}
+                          className={cn(
+                            "text-[10px] px-2.5 py-1 rounded-lg font-bold transition-all border",
+                            isSelected
+                              ? cn(sc.bg, sc.text, "border-primary/50 shadow-sm")
+                              : "border-slate-800 text-muted-foreground hover:bg-slate-800 hover:text-foreground"
+                          )}
+                        >
+                          {s}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Contact Dossier */}
+              <div className="space-y-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">
+                <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+                  Contact Information
+                </p>
+                <div className="space-y-2">
+                  {selected.contact_person && (
+                    <div className="flex items-start gap-2.5">
+                      <User className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold text-foreground">{selected.contact_person}</p>
+                        {selected.designation && <p className="text-[11px] text-muted-foreground">{selected.designation}</p>}
+                      </div>
+                    </div>
+                  )}
+                  {selected.email && (
+                    <div className="flex items-center gap-2.5">
+                      <Mail className="h-4 w-4 text-primary shrink-0" />
+                      <a href={`mailto:${selected.email}`} className="text-foreground hover:underline truncate">{selected.email}</a>
+                    </div>
+                  )}
+                  {selected.phone && (
+                    <div className="flex items-center gap-2.5">
+                      <Phone className="h-4 w-4 text-primary shrink-0" />
+                      <span className="text-foreground font-mono">{selected.phone}</span>
+                    </div>
+                  )}
+                  {selected.location && (
+                    <div className="flex items-center gap-2.5">
+                      <MapPin className="h-4 w-4 text-primary shrink-0" />
+                      <span className="text-muted-foreground">{selected.location}</span>
+                    </div>
+                  )}
+                  {selected.gst_number && (
+                    <div className="flex items-center gap-2.5 pt-1 border-t border-slate-800/60 font-mono text-[11px]">
+                      <span className="text-muted-foreground">GSTIN:</span>
+                      <span className="text-foreground">{selected.gst_number}</span>
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
 
-            {/* Details */}
-            <div className="space-y-2 text-sm">
-              {selected.contact_person && <div className="flex gap-2"><User className="h-3.5 w-3.5 mt-0.5 text-muted-foreground" /><div><p className="font-medium">{selected.contact_person}</p>{selected.designation && <p className="text-[11px] text-muted-foreground">{selected.designation}</p>}</div></div>}
-              {selected.phone    && <div className="flex gap-2 items-center"><Phone className="h-3.5 w-3.5 text-muted-foreground" /><p className="text-xs">{selected.phone}</p></div>}
-              {selected.email    && <div className="flex gap-2 items-center"><Mail className="h-3.5 w-3.5 text-muted-foreground" /><p className="text-xs">{selected.email}</p></div>}
-              {selected.location && <div className="flex gap-2 items-center"><MapPin className="h-3.5 w-3.5 text-muted-foreground" /><p className="text-xs">{selected.location}</p></div>}
-              {selected.industry && <div className="flex gap-2 items-center"><Building2 className="h-3.5 w-3.5 text-muted-foreground" /><p className="text-xs">{selected.industry}</p></div>}
-              {selected.gst_number && <p className="text-xs text-muted-foreground">GST: {selected.gst_number}</p>}
-            </div>
+              {/* Linked Projects */}
+              <div className="space-y-2.5 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+                    Active Projects ({selected.projects.length})
+                  </p>
+                  <span className="text-xs font-mono font-bold text-primary">
+                    LTV {formatINR(getLTV(selected))}
+                  </span>
+                </div>
 
-            <div className="border-t border-border/30 pt-3">
-              <p className="text-xs text-muted-foreground mb-2 font-medium">Projects ({selected.projects.length})</p>
-              {selected.projects.map(p => (
-                <Link key={p.id} href={`/dashboard/projects/${p.id}/edit`}
-                  className="flex items-center justify-between py-1.5 hover:text-primary transition-colors text-xs">
-                  <span className="truncate">{p.name}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground ml-2 shrink-0">{formatINR(Number(p.quoted_price))}</span>
-                </Link>
-              ))}
-            </div>
-
-            {selected.notes && (
-              <div className="border-t border-border/30 pt-3">
-                <p className="text-xs font-medium mb-1.5">Notes</p>
-                <p className="text-xs text-muted-foreground leading-relaxed">{selected.notes}</p>
+                {selected.projects.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-2">No active projects yet. Click &quot;+ New Deal&quot; to start discovery.</p>
+                ) : (
+                  <div className="divide-y divide-slate-800/60">
+                    {selected.projects.map(p => (
+                      <Link
+                        key={p.id}
+                        href={`/dashboard/projects/${p.id}`}
+                        className="py-2 flex items-center justify-between hover:text-primary transition-colors text-xs group"
+                      >
+                        <div className="truncate">
+                          <p className="font-semibold text-foreground group-hover:text-primary truncate">{p.name}</p>
+                          <span className="text-[10px] text-muted-foreground capitalize">{p.status}</span>
+                        </div>
+                        <span className="font-mono text-xs font-bold text-primary ml-2 shrink-0">
+                          {formatINR(Number(p.quoted_price))}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
 
-            <div className="flex gap-2 pt-2">
-              <Link href={`/dashboard/briefs/new?projectId=${selected.projects[0]?.id ?? ""}`}>
-                <Button size="sm" variant="outline" className="gap-1 text-xs"><FileText className="h-3 w-3" /> Brief</Button>
-              </Link>
+              {/* Internal Notes */}
+              {selected.notes && (
+                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
+                  <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Internal Notes</p>
+                  <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap">{selected.notes}</p>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-muted-foreground font-mono">
+              <span>Account ID: {selected.id.slice(0, 8)}</span>
+              <Button variant="ghost" size="sm" onClick={() => setSelected(null)} className="h-7 text-xs">
+                Close Drawer
+              </Button>
             </div>
           </div>
         </div>

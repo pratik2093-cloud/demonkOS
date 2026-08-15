@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { BdWorkflowClient } from "@/components/bd/BdWorkflowClient"
@@ -34,5 +35,9 @@ export default async function DealsPage() {
     console.warn("Deals page query notice:", err)
   }
 
-  return <BdWorkflowClient initialDeals={deals} clients={clients} />
+  return (
+    <Suspense fallback={<div className="p-12 text-center text-xs text-muted-foreground">Loading BD Pipeline...</div>}>
+      <BdWorkflowClient initialDeals={deals} clients={clients} />
+    </Suspense>
+  )
 }

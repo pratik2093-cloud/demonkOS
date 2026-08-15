@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useState, useEffect } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -41,10 +41,51 @@ const STEPS: Array<{ id: number; key: DealStage; label: string; icon: any }> = [
 
 export function BdWorkflowClient({ initialDeals, clients }: Props) {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [deals, setDeals] = useState<DealRecord[]>(initialDeals)
   const [activeDealId, setActiveDealId] = useState<string>(initialDeals[0]?.id || "")
   const [currentStep, setCurrentStep] = useState<number>(1)
   const [isSaving, setIsSaving] = useState(false)
+
+  // Auto-link client from URL params (?clientId=...&clientName=...)
+  useEffect(() => {
+    const qClientId = searchParams.get("clientId")
+    const qClientName = searchParams.get("clientName")
+
+    if (qClientId || qClientName) {
+      const existingClientDeal = deals.find(d => d.client_id === qClientId)
+      if (existingClientDeal) {
+        setActiveDealId(existingClientDeal.id)
+      } else {
+        const foundClient = clients.find(c => c.id === qClientId)
+        const autoDeal: DealRecord = {
+          id: `deal-${Date.now()}`,
+          title: `${qClientName || foundClient?.name || "Client"} — Digital & Brand Scope`,
+          client_id: qClientId || null,
+          client_name: qClientName || foundClient?.name || "Client",
+          contact_person: foundClient?.contact_person || undefined,
+          email: foundClient?.email || undefined,
+          phone: foundClient?.phone || undefined,
+          deal_stage: "INTAKE",
+          service_type: "WEBSITE_DESIGN",
+          target_value: 485000,
+          currency: "INR",
+          icp_score: 95,
+          lead_status: "HOT",
+          template_id: "tpl-web-master",
+          sop_markdown: "## Studio Delivery SOP\n- **Weekly Demos:** Thursdays at 4:00 PM IST\n- **Feedback Turnaround:** 48 hours via Figma comments\n- **Revision Governance:** 3 rounds included in base agreement",
+          vault_documents: [
+            { title: "Mutual NDA", type: "NDA", url: "https://drive.google.com/file/d/nda", created_at: new Date().toISOString() },
+          ],
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }
+        setDeals(prev => [autoDeal, ...prev])
+        setActiveDealId(autoDeal.id)
+        setCurrentStep(1)
+      }
+    }
+  }, [searchParams, clients])
 
   const activeDeal = deals.find(d => d.id === activeDealId) || deals[0]
 
