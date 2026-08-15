@@ -8,26 +8,57 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   try {
-    const { data: dealsData, error } = await supabase
-      .from("deals")
-      .select("*, clients(name, contact_person, email, phone)")
+    // 1. Fetch contracts from Supabase as persistent BD deals
+    const { data: dbContracts, error } = await supabase
+      .from("contracts")
+      .select("*, clients(id, name, contact_person, email, phone)")
       .order("created_at", { ascending: false })
 
-    if (!error && dealsData && dealsData.length > 0) {
-      const mapped = dealsData.map((d: any) => ({
-        ...d,
-        client_name: d.clients?.name || d.client_name,
-        contact_person: d.clients?.contact_person || d.contact_person,
-        email: d.clients?.email || d.email,
-        phone: d.clients?.phone || d.phone,
-      }))
-      return NextResponse.json(mapped)
+    if (!error && dbContracts && dbContracts.length > 0) {
+      const mappedDeals: DealRecord[] = dbContracts.map((c: any) => {
+        let stage: any = "INTAKE"
+        if (c.status === "SIGNED" || c.status === "ACTIVE") stage = "WON_SPAWNED"
+        else if (c.status === "SENT") stage = "SENT_FOR_SIGNATURE"
+        else if (c.terms_and_conditions && c.terms_and_conditions.length > 50) stage = "AGREEMENT_DRAFT"
+        else if (c.scope_markdown && c.scope_markdown.length > 50) stage = "SCOPING"
+
+        return {
+          id: c.id,
+          title: c.title || "Creative Project Deal",
+          client_id: c.client_id || c.clients?.id || null,
+          client_name: c.clients?.name || undefined,
+          contact_person: c.clients?.contact_person || undefined,
+          email: c.clients?.email || undefined,
+          phone: c.clients?.phone || undefined,
+          deal_stage: stage,
+          service_type: "WEBSITE_DESIGN",
+          target_value: Number(c.total_contract_value) || 350000,
+          currency: c.currency || "INR",
+          icp_score: 90,
+          lead_status: "HOT",
+          template_id: "tpl-web-master",
+          contract_id: c.id,
+          contract_number: c.contract_number,
+          signing_token: c.signing_token || `token-${c.id}`,
+          sow_markdown: c.scope_markdown,
+          sop_markdown: c.terms_and_conditions,
+          vault_documents: [],
+          project_id: c.project_id || null,
+          created_at: c.created_at,
+          updated_at: c.updated_at || c.created_at,
+        }
+      })
+
+      // Sync memory store
+      mappedDeals.forEach(d => saveMemoryDeal(d))
+
+      return NextResponse.json(mappedDeals)
     }
   } catch (err) {
-    console.warn("Supabase deals fetch fallback to memory store:", err)
+    console.warn("Supabase contracts deal fetch notice:", err)
   }
 
-  // Fallback to memory store
+  // Fallback to memory deals
   return NextResponse.json(getMemoryDeals())
 }
 
@@ -51,13 +82,17 @@ export async function POST(req: NextRequest) {
     leadStatus,
     templateId,
     sopMarkdown,
+    sowMarkdown,
   } = body
 
-  if (!title?.trim() || !serviceType) {
-    return NextResponse.json({ error: "Title and serviceType required" }, { status: 400 })
+  if (!title?.trim()) {
+    return NextResponse.json({ error: "Title is required" }, { status: 400 })
   }
 
   const dealId = crypto.randomUUID()
+  const contractNumber = `CNT-2026-${String(Math.floor(Math.random() * 9000) + 1000)}`
+  const signingToken = `token-deal-${Date.now()}`
+
   const newDeal: DealRecord = {
     id: dealId,
     title: title.trim(),
@@ -67,47 +102,70 @@ export async function POST(req: NextRequest) {
     email: email || "",
     phone: phone || "",
     deal_stage: "INTAKE",
-    service_type: serviceType,
-    target_value: Number(targetValue) || 0,
+    service_type: serviceType || "WEBSITE_DESIGN",
+    target_value: Number(targetValue) || 350000,
     currency: currency || "INR",
     icp_score: Number(icpScore) || 85,
-    lead_status: leadStatus || "WARM",
+    lead_status: leadStatus || "HOT",
     template_id: templateId || "tpl-web-master",
-    sop_markdown: sopMarkdown || "## Studio Operating Procedure\n- Weekly progress review\n- 3 revision rounds included",
+    contract_number: contractNumber,
+    signing_token: signingToken,
+    sow_markdown: sowMarkdown || "## Scope of Work\n- Discovery & IA\n- UI/UX Screens & Prototype\n- Handoff & Assets",
+    sop_markdown: sopMarkdown || "## Studio Operating Procedure\n- Weekly progress review on Thursdays\n- 3 revision rounds included in scope",
     vault_documents: [],
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }
 
-  // Try saving to Supabase
+  // 1. Create Pre-Project in Supabase 'projects' table (status: LEAD)
   try {
-    const { data: inserted, error } = await supabase
-      .from("deals")
+    const { data: proj } = await supabase
+      .from("projects")
       .insert({
         id: newDeal.id,
-        title: newDeal.title,
-        client_id: newDeal.client_id,
-        deal_stage: newDeal.deal_stage,
+        client_id: newDeal.client_id || null,
+        name: newDeal.title,
         service_type: newDeal.service_type,
-        target_value: newDeal.target_value,
-        currency: newDeal.currency,
-        icp_score: newDeal.icp_score,
-        lead_status: newDeal.lead_status,
-        template_id: newDeal.template_id,
-        sop_markdown: newDeal.sop_markdown,
-        vault_documents: newDeal.vault_documents,
+        status: "LEAD",
+        health: "GREEN",
+        quoted_price: newDeal.target_value,
+        floor_price: Math.round(newDeal.target_value * 0.85),
+        direct_labour_cost: Math.round(newDeal.target_value * 0.65),
+        profit_margin_amount: Math.round(newDeal.target_value * 0.25),
+        deadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
         created_at: newDeal.created_at,
         updated_at: newDeal.updated_at,
       })
       .select()
-      .single()
+      .maybeSingle()
 
-    if (!error && inserted) {
-      saveMemoryDeal(newDeal)
-      return NextResponse.json(inserted, { status: 201 })
+    // 2. Create Contract in Supabase 'contracts' table
+    const { data: contract } = await supabase
+      .from("contracts")
+      .insert({
+        id: crypto.randomUUID(),
+        project_id: newDeal.id,
+        client_id: newDeal.client_id || null,
+        title: newDeal.title,
+        contract_type: "FIXED_SCOPE",
+        contract_number: contractNumber,
+        status: "DRAFT",
+        currency: newDeal.currency,
+        total_contract_value: newDeal.target_value,
+        scope_markdown: newDeal.sow_markdown,
+        terms_and_conditions: newDeal.sop_markdown,
+        signing_token: newDeal.signing_token,
+        created_at: newDeal.created_at,
+        updated_at: newDeal.updated_at,
+      })
+      .select()
+      .maybeSingle()
+
+    if (proj) {
+      newDeal.project_id = proj.id
     }
   } catch (err) {
-    console.warn("Supabase deal insert fallback to memory:", err)
+    console.warn("Supabase project/contract insert notice:", err)
   }
 
   const saved = saveMemoryDeal(newDeal)

@@ -231,9 +231,14 @@ export function BdStepExecuteHandoff({ deal, onUpdate, onBack }: Props) {
                       Tasks, pre-project stages, milestone invoices, and document vault are live in Supabase.
                     </p>
                   </div>
-                  <Link href={`/dashboard/projects/${spawnedProjectId}/tasks`}>
+                  <Link href={`/dashboard/projects/${spawnedProjectId}`}>
                     <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center justify-center gap-2 shadow-md">
-                      <FolderKanban className="h-4 w-4" /> View Live Project Tasks
+                      <FolderKanban className="h-4 w-4" /> Open Live Project Workspace ➔
+                    </Button>
+                  </Link>
+                  <Link href="/dashboard/work">
+                    <Button variant="outline" className="w-full border-slate-700 text-xs font-semibold flex items-center justify-center gap-2 hover:bg-slate-800">
+                      <Zap className="h-3.5 w-3.5 text-primary" /> View Work Hub &amp; Timers ➔
                     </Button>
                   </Link>
                 </div>

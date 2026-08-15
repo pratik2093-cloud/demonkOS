@@ -13,16 +13,50 @@ export async function POST(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const deal = getMemoryDeal(id)
-  if (!deal) return NextResponse.json({ error: "Deal not found" }, { status: 404 })
+  // 1. Resolve Deal info (try memory first, then Supabase contracts / projects)
+  let deal = getMemoryDeal(id)
+
+  if (!deal) {
+    const { data: contract } = await supabase
+      .from("contracts")
+      .select("*, clients(id, name), projects(*)")
+      .eq("id", id)
+      .maybeSingle()
+
+    if (contract) {
+      deal = {
+        id: contract.id,
+        title: contract.title || "Spawned Creative Project",
+        client_id: contract.client_id || null,
+        client_name: contract.clients?.name,
+        deal_stage: "WON_SPAWNED",
+        service_type: "WEBSITE_DESIGN",
+        target_value: Number(contract.total_contract_value) || 450000,
+        currency: contract.currency || "INR",
+        icp_score: 90,
+        lead_status: "HOT",
+        template_id: "tpl-web-master",
+        sow_markdown: contract.scope_markdown,
+        sop_markdown: contract.terms_and_conditions,
+        vault_documents: [],
+        project_id: contract.project_id || contract.id,
+        created_at: contract.created_at,
+        updated_at: new Date().toISOString(),
+      }
+    }
+  }
+
+  if (!deal) {
+    return NextResponse.json({ error: "Deal not found" }, { status: 404 })
+  }
 
   const template =
     MASTER_TEMPLATES.find(t => t.id === deal.template_id) || MASTER_TEMPLATES[0]
 
-  const projectId = crypto.randomUUID()
+  const projectId = deal.project_id || deal.id
   const projectName = deal.title.includes("—") ? deal.title.split("—")[0].trim() : deal.title
 
-  // 1. Calculate pricing waterfall from master template
+  // 2. Calculate pricing waterfall from master template
   const calculatedStages = template.stages.map((s, idx) => ({
     ...calculateStage({
       id: `stage-${idx}`,
@@ -46,7 +80,7 @@ export async function POST(
 
   const finalQuoted = deal.target_value > 0 ? deal.target_value : waterfall.quotedPrice
 
-  // 2. Insert live Project into Supabase
+  // 3. Upsert live Project into Supabase 'projects' table
   const projectPayload = {
     id: projectId,
     client_id: deal.client_id || null,
@@ -60,16 +94,17 @@ export async function POST(
     profit_margin_amount: waterfall.profitMarginAmount,
     base_cost: waterfall.projectBaseCost,
     commission_amount: waterfall.commissionAmount,
-    negotiation_buffer_amount: waterfall.quotedPrice - waterfall.finalCostBeforeNeg,
-    start_date: new Date().toISOString(),
-    end_date: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+    deadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }
 
-  await supabase.from("projects").insert(projectPayload)
+  const { error: projError } = await supabase.from("projects").upsert(projectPayload)
+  if (projError) {
+    console.error("Project upsert error:", projError.message)
+  }
 
-  // 3. Insert Project Stages, Tasks, and Subtasks
+  // 4. Insert Project Stages, Tasks, and Subtasks
   for (let i = 0; i < calculatedStages.length; i++) {
     const s = calculatedStages[i]
     const stageId = crypto.randomUUID()
@@ -139,7 +174,7 @@ export async function POST(
     }
   }
 
-  // 4. Generate Milestone Invoices (40/30/30 split)
+  // 5. Generate Milestone Invoices (40/30/30 split)
   const milestoneSplits = [
     { label: "Milestone 1: Project Kickoff & Advance", pct: 0.4 },
     { label: "Milestone 2: Alpha Concept & Design Review", pct: 0.3 },
@@ -157,14 +192,28 @@ export async function POST(
       milestone_name: ms.label,
       amount: amount,
       total_amount: amount + gst,
-      status: m === 0 ? "NOT_INVOICED" : "NOT_INVOICED",
+      status: "NOT_INVOICED",
       due_date: new Date(Date.now() + (m + 1) * 20 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })
   }
 
-  // 5. Update Deal Record
+  // 6. Update Contract in Supabase with project_id
+  try {
+    await supabase
+      .from("contracts")
+      .update({
+        project_id: projectId,
+        status: "ACTIVE",
+        updated_at: new Date().toISOString(),
+      })
+      .or(`id.eq.${deal.id},project_id.eq.${projectId}`)
+  } catch (err) {
+    console.warn("Contract project_id update notice:", err)
+  }
+
+  // 7. Update Memory Deal Record
   deal.deal_stage = "WON_SPAWNED"
   deal.project_id = projectId
   saveMemoryDeal(deal)

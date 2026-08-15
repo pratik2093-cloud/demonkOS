@@ -57,43 +57,45 @@ export function BdWorkflowClient({ initialDeals, clients }: Props) {
     if ((qClientId || qClientName) && processedParamRef.current !== paramKey) {
       processedParamRef.current = paramKey
 
-      setDeals(prevDeals => {
-        const existingClientDeal = prevDeals.find(d => (qClientId && d.client_id === qClientId) || (qClientName && d.client_name === qClientName))
-        if (existingClientDeal) {
-          setActiveDealId(existingClientDeal.id)
-          return prevDeals
-        }
+      const existingClientDeal = deals.find(d => (qClientId && d.client_id === qClientId) || (qClientName && d.client_name === qClientName))
+      if (existingClientDeal) {
+        setActiveDealId(existingClientDeal.id)
+        return
+      }
 
-        const foundClient = clients.find(c => c.id === qClientId)
-        const autoDeal: DealRecord = {
-          id: `deal-${Date.now()}`,
-          title: `${qClientName || foundClient?.name || "Client"} — Digital & Brand Scope`,
-          client_id: qClientId || null,
-          client_name: qClientName || foundClient?.name || "Client",
-          contact_person: foundClient?.contact_person || undefined,
+      const foundClient = clients.find(c => c.id === qClientId)
+      const autoDealTitle = `${qClientName || foundClient?.name || "Client"} — Digital & Brand Scope`
+
+      // Persist to backend API & Supabase
+      fetch("/api/deals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: autoDealTitle,
+          clientId: qClientId || null,
+          clientName: qClientName || foundClient?.name || "Client",
+          contactPerson: foundClient?.contact_person || undefined,
           email: foundClient?.email || undefined,
           phone: foundClient?.phone || undefined,
-          deal_stage: "INTAKE",
-          service_type: "WEBSITE_DESIGN",
-          target_value: 485000,
-          currency: "INR",
-          icp_score: 95,
-          lead_status: "HOT",
-          template_id: "tpl-web-master",
-          sop_markdown: "## Studio Delivery SOP\n- **Weekly Demos:** Thursdays at 4:00 PM IST\n- **Feedback Turnaround:** 48 hours via Figma comments\n- **Revision Governance:** 3 rounds included in base agreement",
-          vault_documents: [
-            { title: "Mutual NDA", type: "NDA", url: "https://drive.google.com/file/d/nda", created_at: new Date().toISOString() },
-          ],
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }
-
-        setActiveDealId(autoDeal.id)
-        setCurrentStep(1)
-        return [autoDeal, ...prevDeals.filter(d => d.id !== autoDeal.id)]
+          serviceType: "WEBSITE_DESIGN",
+          targetValue: 485000,
+          leadStatus: "HOT",
+          icpScore: 95,
+        }),
       })
+        .then(res => res.json())
+        .then(createdDeal => {
+          if (createdDeal && createdDeal.id) {
+            setDeals(prev => [createdDeal, ...prev.filter(d => d.id !== createdDeal.id)])
+            setActiveDealId(createdDeal.id)
+            setCurrentStep(1)
+          }
+        })
+        .catch(err => {
+          console.warn("Auto deal creation notice:", err)
+        })
     }
-  }, [searchParams, clients])
+  }, [searchParams, clients, deals])
 
   const activeDeal = deals.find(d => d.id === activeDealId) || deals[0]
 
@@ -113,9 +115,11 @@ export function BdWorkflowClient({ initialDeals, clients }: Props) {
         body: JSON.stringify(newDealPayload),
       })
       const created = await res.json()
-      setDeals([created, ...deals])
-      setActiveDealId(created.id)
-      setCurrentStep(1)
+      if (created && created.id) {
+        setDeals(prev => [created, ...prev.filter(d => d.id !== created.id)])
+        setActiveDealId(created.id)
+        setCurrentStep(1)
+      }
     } catch (err) {
       console.error("Failed to create new deal:", err)
     }
@@ -125,15 +129,19 @@ export function BdWorkflowClient({ initialDeals, clients }: Props) {
     if (!activeDeal) return
     setIsSaving(true)
 
-    const updatedDeal = { ...activeDeal, ...updates }
+    const updatedDeal = { ...activeDeal, ...updates, updated_at: new Date().toISOString() }
     setDeals(deals.map(d => (d.id === activeDeal.id ? updatedDeal : d)))
 
     try {
-      await fetch(`/api/deals/${activeDeal.id}`, {
+      const res = await fetch(`/api/deals/${activeDeal.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),
       })
+      const saved = await res.json()
+      if (saved && saved.id) {
+        setDeals(prev => prev.map(d => d.id === saved.id ? { ...d, ...saved } : d))
+      }
     } catch (err) {
       console.error("Failed to save deal patch:", err)
     } finally {
