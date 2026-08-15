@@ -1,11 +1,12 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   CheckSquare,
   Play,
@@ -24,6 +25,13 @@ import {
   Sparkles,
   User,
   ArrowRight,
+  FolderKanban,
+  Layers,
+  Search,
+  Loader2,
+  Trash2,
+  X,
+  Zap,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -40,6 +48,7 @@ export interface WorkTask {
   priority: "URGENT" | "HIGH" | "NORMAL"
   dueDate?: string
   assignedTo: string
+  isPreTask?: boolean
   subtasks?: Array<{
     id: string
     name: string
@@ -48,24 +57,57 @@ export interface WorkTask {
   }>
 }
 
+interface ProjectItem {
+  id: string
+  name: string
+  status?: string
+  service_type?: string
+}
+
+interface StageItem {
+  id: string
+  project_id: string
+  stage_name: string
+}
+
 interface Props {
   initialTasks: WorkTask[]
+  projects: ProjectItem[]
+  stages: StageItem[]
   currentUserId: string
   userName: string
   role: string
 }
 
-export function WorkHubClient({ initialTasks, currentUserId, userName, role }: Props) {
+export function WorkHubClient({
+  initialTasks,
+  projects,
+  stages,
+  currentUserId,
+  userName,
+  role,
+}: Props) {
   const [tasks, setTasks] = useState<WorkTask[]>(initialTasks)
-  const [activeFilter, setActiveFilter] = useState<"MY_TASKS" | "IN_PROGRESS" | "NEEDS_REVIEW" | "DUE_TODAY" | "ALL">("MY_TASKS")
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("ALL")
+  const [activeFilter, setActiveFilter] = useState<"ALL" | "PRE_TASKS" | "IN_PROGRESS" | "TODO" | "NEEDS_REVIEW" | "DONE">("ALL")
+  const [selectedPriority, setSelectedPriority] = useState<string>("ALL")
   const [viewMode, setViewMode] = useState<"LIST" | "BOARD">("LIST")
   const [searchQuery, setSearchQuery] = useState("")
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
 
+  // Quick Add Task Modal State
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [newTaskProjectId, setNewTaskProjectId] = useState(projects[0]?.id || "")
+  const [newTaskStageId, setNewTaskStageId] = useState("")
+  const [newTaskName, setNewTaskName] = useState("")
+  const [newTaskHours, setNewTaskHours] = useState("4")
+  const [newTaskPriority, setNewTaskPriority] = useState("NORMAL")
+  const [isCreatingTask, setIsCreatingTask] = useState(false)
+
   // Active Timer state
-  const [activeTimerTaskId, setActiveTimerTaskId] = useState<string | null>("t-101")
-  const [isTimerRunning, setIsTimerRunning] = useState<boolean>(true)
-  const [timerSeconds, setTimerSeconds] = useState<number>(4520)
+  const [activeTimerTaskId, setActiveTimerTaskId] = useState<string | null>(initialTasks[0]?.id || null)
+  const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false)
+  const [timerSeconds, setTimerSeconds] = useState<number>(0)
 
   useEffect(() => {
     let interval: NodeJS.Timeout
@@ -100,7 +142,6 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
     const runningTask = tasks.find(t => t.id === activeTimerTaskId)
     const hoursToAdd = Number((timerSeconds / 3600).toFixed(2))
 
-    // Optimistically update task logged hours
     if (runningTask) {
       setTasks(prev =>
         prev.map(t =>
@@ -111,7 +152,6 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
       )
     }
 
-    // Call API to save timelog
     try {
       await fetch("/api/timelogs", {
         method: "POST",
@@ -130,22 +170,19 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
     setTimerSeconds(0)
   }
 
-  // Quick Status Toggle
+  // Quick Status Toggle & Database Sync
   const handleStatusChange = (taskId: string, newStatus: WorkTask["status"]) => {
     setTasks(prev =>
       prev.map(t => (t.id === taskId ? { ...t, status: newStatus } : t))
     )
-    // Persist status change to API
-    try {
-      fetch(`/api/tasks/${taskId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      })
-    } catch (_) {}
+    fetch(`/api/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: newStatus }),
+    }).catch(() => {})
   }
 
-  // Toggle Microtask / Subtask
+  // Toggle Subtask
   const handleToggleSubtask = (taskId: string, subtaskId: string) => {
     setTasks(prev =>
       prev.map(t => {
@@ -156,8 +193,14 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
         return { ...t, subtasks: updatedSubs }
       })
     )
+    fetch(`/api/subtasks/${subtaskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "DONE" }),
+    }).catch(() => {})
   }
 
+  // Toggle Microtask Checklist Item
   const handleToggleMicrotask = (taskId: string, subtaskId: string, microtaskId: string) => {
     setTasks(prev =>
       prev.map(t => {
@@ -174,50 +217,132 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
     )
   }
 
-  // Filter Tasks
-  const filteredTasks = tasks.filter(task => {
-    // Search query filter
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase()
-      const match =
-        task.name.toLowerCase().includes(q) ||
-        task.projectName.toLowerCase().includes(q) ||
-        task.stageName.toLowerCase().includes(q)
-      if (!match) return false
+  // Quick Add Task Submission
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newTaskName.trim() || !newTaskProjectId) return
+    setIsCreatingTask(true)
+
+    const selectedProj = projects.find(p => p.id === newTaskProjectId)
+    const selectedStg = stages.find(s => s.id === newTaskStageId)
+
+    const payload = {
+      projectId: newTaskProjectId,
+      stageId: newTaskStageId || null,
+      name: newTaskName.trim(),
+      estimatedHours: Number(newTaskHours) || 4,
+      priority: newTaskPriority,
     }
 
-    // Category filter
-    switch (activeFilter) {
-      case "MY_TASKS":
-        return task.assignedTo.toLowerCase().includes(userName.toLowerCase()) || task.status !== "DONE"
-      case "IN_PROGRESS":
-        return task.status === "IN_PROGRESS"
-      case "NEEDS_REVIEW":
-        return task.status === "IN_REVIEW"
-      case "DUE_TODAY":
-        return task.priority === "URGENT" || task.status === "IN_PROGRESS"
-      default:
-        return true
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      const created = await res.json()
+      const isPre = selectedStg?.stage_name.toLowerCase().includes("pre-project") || selectedStg?.stage_name.startsWith("0.")
+
+      const newTaskObj: WorkTask = {
+        id: created?.id || crypto.randomUUID(),
+        name: newTaskName.trim(),
+        projectName: selectedProj?.name || "Studio Project",
+        projectId: newTaskProjectId,
+        stageName: selectedStg?.stage_name || "General Execution",
+        stageId: newTaskStageId || undefined,
+        estimatedHours: Number(newTaskHours) || 4,
+        loggedHours: 0,
+        status: "TODO",
+        priority: newTaskPriority as any,
+        assignedTo: userName,
+        isPreTask: isPre,
+      }
+
+      setTasks([newTaskObj, ...tasks])
+      setShowAddModal(false)
+      setNewTaskName("")
+    } catch (err) {
+      console.error("Create task error:", err)
+    } finally {
+      setIsCreatingTask(false)
     }
-  })
+  }
+
+  // Filter Tasks by Project, Status, Priority & Search
+  const filteredTasks = useMemo(() => {
+    return tasks.filter(task => {
+      // 1. Project Filter
+      if (selectedProjectId !== "ALL" && task.projectId !== selectedProjectId) {
+        return false
+      }
+
+      // 2. Search query filter
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase()
+        const match =
+          task.name.toLowerCase().includes(q) ||
+          task.projectName.toLowerCase().includes(q) ||
+          task.stageName.toLowerCase().includes(q)
+        if (!match) return false
+      }
+
+      // 3. Priority filter
+      if (selectedPriority !== "ALL" && task.priority !== selectedPriority) {
+        return false
+      }
+
+      // 4. Status tab filter
+      switch (activeFilter) {
+        case "PRE_TASKS":
+          return !!task.isPreTask
+        case "IN_PROGRESS":
+          return task.status === "IN_PROGRESS"
+        case "TODO":
+          return task.status === "TODO"
+        case "NEEDS_REVIEW":
+          return task.status === "IN_REVIEW"
+        case "DONE":
+          return task.status === "DONE"
+        default:
+          return true
+      }
+    })
+  }, [tasks, selectedProjectId, searchQuery, selectedPriority, activeFilter])
+
+  // Compute Task counts per Project
+  const projectTaskCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    tasks.forEach(t => {
+      counts[t.projectId] = (counts[t.projectId] || 0) + 1
+    })
+    return counts
+  }, [tasks])
 
   const activeRunningTask = tasks.find(t => t.id === activeTimerTaskId)
+  const availableStagesForProject = stages.filter(s => s.project_id === newTaskProjectId)
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* ── TOP BANNER & VIEW SWITCHER ── */}
+      {/* ── TOP HEADER & QUICK ACTIONS ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <CheckSquare className="h-6 w-6 text-primary" /> Work Workspace
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
+            <CheckSquare className="h-6 w-6 text-primary" /> Work &amp; Task Workspace
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Single-click execution · Start timers, complete tasks, and manage deliverables without switching screens.
+            Single-click execution · Start stopwatches, toggle deliverable statuses, and filter tasks across all studio projects.
           </p>
         </div>
 
-        {/* View Mode & Filter Controls */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            onClick={() => setShowAddModal(true)}
+            size="sm"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs flex items-center gap-1.5 shadow-md"
+          >
+            <Plus className="h-4 w-4" /> + Quick Add Task
+          </Button>
+
           <div className="flex items-center p-1 bg-slate-900 border border-slate-800 rounded-xl">
             <button
               type="button"
@@ -245,13 +370,13 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
 
       {/* ── PERSISTENT ACTIVE TIMER STRIP ── */}
       {activeRunningTask && (
-        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-slate-900 to-slate-900 border border-amber-500/40 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-slate-900 to-slate-900 border border-amber-500/40 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
-              <Clock className={cn("h-4 w-4", isTimerRunning && "animate-spin-slow")} />
+            <div className="w-9 h-9 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
+              <Clock className={cn("h-5 w-5", isTimerRunning && "animate-spin-slow")} />
             </div>
             <div>
-              <span className="text-[10px] font-mono font-bold uppercase text-amber-400">Timing:</span>
+              <span className="text-[10px] font-mono font-bold uppercase text-amber-400">Live Time Log:</span>
               <p className="text-xs font-bold text-foreground">
                 {activeRunningTask.name}{" "}
                 <span className="text-muted-foreground font-normal">({activeRunningTask.projectName})</span>
@@ -260,62 +385,124 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
           </div>
 
           <div className="flex items-center gap-3 self-end sm:self-auto">
-            <span className="text-lg font-mono font-black text-primary">{formatTimer(timerSeconds)}</span>
+            <span className="text-xl font-mono font-black text-primary">{formatTimer(timerSeconds)}</span>
             <div className="flex items-center gap-1.5">
-              <Button size="sm" variant="outline" onClick={handleToggleTimer} className="h-7 text-xs px-2.5 font-semibold">
-                {isTimerRunning ? <Pause className="h-3 w-3 mr-1 text-amber-400" /> : <Play className="h-3 w-3 mr-1 text-emerald-400" />}
+              <Button size="sm" variant="outline" onClick={handleToggleTimer} className="h-8 text-xs px-3 font-semibold bg-slate-900 border-slate-700">
+                {isTimerRunning ? <Pause className="h-3.5 w-3.5 mr-1 text-amber-400" /> : <Play className="h-3.5 w-3.5 mr-1 text-emerald-400" />}
                 {isTimerRunning ? "Pause" : "Resume"}
               </Button>
-              <Button size="sm" variant="destructive" onClick={handleStopTimer} className="h-7 text-xs px-2.5 font-semibold">
-                <Square className="h-3 w-3 mr-1 fill-white" /> Stop &amp; Log
+              <Button size="sm" variant="destructive" onClick={handleStopTimer} className="h-8 text-xs px-3 font-semibold">
+                <Square className="h-3.5 w-3.5 mr-1 fill-white" /> Stop &amp; Save Hours
               </Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── FILTER PILLS & SEARCH ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {[
-            { key: "MY_TASKS", label: "My Tasks" },
-            { key: "IN_PROGRESS", label: "In Progress" },
-            { key: "NEEDS_REVIEW", label: "Needs Review" },
-            { key: "DUE_TODAY", label: "Due Today" },
-            { key: "ALL", label: "All Work" },
-          ].map(tab => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveFilter(tab.key as any)}
-              className={cn(
-                "px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all",
-                activeFilter === tab.key
-                  ? "bg-slate-800 text-foreground font-bold border border-slate-700 shadow-sm"
-                  : "text-muted-foreground hover:bg-slate-900 hover:text-foreground"
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {/* ── MULTI-DIMENSIONAL FILTER PANEL: PROJECT, STATUS, SEARCH & PRIORITY ── */}
+      <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-4 shadow-md">
+        {/* Row 1: Project Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs hide-scrollbar">
+          <span className="text-[11px] font-mono uppercase text-muted-foreground font-bold shrink-0 flex items-center gap-1 mr-1">
+            <FolderKanban className="h-3.5 w-3.5 text-primary" /> Project:
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedProjectId("ALL")}
+            className={cn(
+              "px-3 py-1 rounded-xl text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5",
+              selectedProjectId === "ALL"
+                ? "bg-primary text-primary-foreground font-bold shadow"
+                : "bg-slate-950 text-muted-foreground hover:text-foreground border border-slate-800"
+            )}
+          >
+            All Projects ({tasks.length})
+          </button>
+          {projects.map(p => {
+            const count = projectTaskCounts[p.id] || 0
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setSelectedProjectId(p.id)}
+                className={cn(
+                  "px-3 py-1 rounded-xl text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5",
+                  selectedProjectId === p.id
+                    ? "bg-primary text-primary-foreground font-bold shadow"
+                    : "bg-slate-950 text-muted-foreground hover:text-foreground border border-slate-800"
+                )}
+              >
+                <span>{p.name}</span>
+                <span className="text-[10px] opacity-75 font-mono">({count})</span>
+              </button>
+            )
+          })}
         </div>
 
-        <Input
-          placeholder="Filter tasks or projects..."
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          className="w-full sm:w-60 h-8 text-xs bg-slate-950 border-slate-800"
-        />
+        {/* Row 2: Status Filter Tabs & Search & Priority */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 text-xs">
+            {[
+              { key: "ALL", label: `All (${tasks.length})` },
+              { key: "PRE_TASKS", label: `⚡ Pre-Tasks (${tasks.filter(t => t.isPreTask).length})` },
+              { key: "IN_PROGRESS", label: `In Progress (${tasks.filter(t => t.status === "IN_PROGRESS").length})` },
+              { key: "TODO", label: `To Do (${tasks.filter(t => t.status === "TODO").length})` },
+              { key: "NEEDS_REVIEW", label: `In Review (${tasks.filter(t => t.status === "IN_REVIEW").length})` },
+              { key: "DONE", label: `Done (${tasks.filter(t => t.status === "DONE").length})` },
+            ].map(tab => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveFilter(tab.key as any)}
+                className={cn(
+                  "px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all",
+                  activeFilter === tab.key
+                    ? "bg-slate-800 text-foreground font-bold border border-slate-700 shadow-sm"
+                    : "text-muted-foreground hover:bg-slate-950 hover:text-foreground"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={selectedPriority}
+              onChange={e => setSelectedPriority(e.target.value)}
+              className="h-8 bg-slate-950 border border-slate-800 rounded-xl px-2.5 text-xs text-foreground cursor-pointer"
+            >
+              <option value="ALL">All Priorities</option>
+              <option value="URGENT">P1 / Urgent</option>
+              <option value="HIGH">P2 / High</option>
+              <option value="NORMAL">P3 / Normal</option>
+            </select>
+
+            <div className="relative w-full sm:w-56">
+              <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+              <Input
+                placeholder="Search tasks…"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="pl-8 h-8 text-xs bg-slate-950 border-slate-800"
+              />
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* ── VIEW 1: LIST VIEW WITH PROGRESSIVE DISCLOSURE ── */}
+      {/* ── VIEW 1: LIST VIEW ── */}
       {viewMode === "LIST" ? (
         <Card className="border-slate-800 bg-slate-900/80 shadow-lg overflow-hidden">
           <CardContent className="p-0">
             {filteredTasks.length === 0 ? (
-              <div className="py-12 text-center text-xs text-muted-foreground space-y-1">
-                <p className="font-semibold text-foreground">No tasks match this filter</p>
-                <p className="text-[11px]">All clear! Switch filters or create a new task.</p>
+              <div className="py-16 text-center text-xs text-muted-foreground space-y-2">
+                <CheckSquare className="h-8 w-8 text-primary/40 mx-auto" />
+                <p className="font-bold text-foreground text-sm">No tasks matching current filter</p>
+                <p className="text-xs">Adjust your project selection, clear filters, or add a new task.</p>
+                <Button size="sm" onClick={() => { setSelectedProjectId("ALL"); setActiveFilter("ALL"); setSearchQuery("") }} variant="outline" className="text-xs mt-2">
+                  Clear Filters
+                </Button>
               </div>
             ) : (
               <div className="divide-y divide-slate-800/60">
@@ -329,7 +516,7 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
                       {/* Main Task Row */}
                       <div className="p-4 flex items-center justify-between gap-3">
                         {/* Left: Expand Arrow & Task Title */}
-                        <div className="flex items-center gap-3 truncate">
+                        <div className="flex items-center gap-3 truncate flex-1">
                           <button
                             type="button"
                             onClick={() => setExpandedTaskId(isExpanded ? null : task.id)}
@@ -338,7 +525,7 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
                             {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                           </button>
 
-                          <div className="space-y-1 truncate">
+                          <div className="space-y-1 truncate flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span
                                 className={cn(
@@ -349,38 +536,34 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
                               >
                                 {task.name}
                               </span>
-
-                              <Link href={`/dashboard/projects/${task.projectId}`}>
-                                <Badge variant="outline" className="text-[10px] font-mono hover:border-primary shrink-0">
-                                  {task.projectName}
+                              {task.isPreTask && (
+                                <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/40 text-[9px] font-bold px-1.5 py-0">
+                                  ⚡ PRE-TASK
                                 </Badge>
-                              </Link>
-
-                              <Badge
-                                variant={task.priority === "URGENT" ? "destructive" : "secondary"}
-                                className="text-[9px] px-1.5 py-0 h-3.5 font-bold shrink-0"
-                              >
-                                {task.priority}
+                              )}
+                              <Badge variant="outline" className="text-[10px] border-slate-700 text-muted-foreground font-mono">
+                                {task.projectName}
                               </Badge>
                             </div>
-
-                            <p className="text-[11px] text-muted-foreground flex items-center gap-2">
-                              <span>Stage: {task.stageName}</span>
-                              <span>•</span>
-                              <span>Assigned: {task.assignedTo}</span>
-                              <span>•</span>
-                              <span className="font-mono">{task.loggedHours}h / {task.estimatedHours}h</span>
+                            <p className="text-[11px] text-muted-foreground">
+                              Stage: <span className="text-slate-300 font-medium">{task.stageName}</span> • Assigned: {task.assignedTo}
                             </p>
                           </div>
                         </div>
 
-                        {/* Right: Status Selector & 1-Click Timer */}
-                        <div className="flex items-center gap-2 shrink-0">
-                          {/* Quick Status Dropdown */}
+                        {/* Right: Actions, Timer & Status */}
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className="text-xs font-mono text-muted-foreground hidden md:inline">
+                            {task.loggedHours}h / {task.estimatedHours}h
+                          </span>
+
                           <select
                             value={task.status}
                             onChange={e => handleStatusChange(task.id, e.target.value as any)}
-                            className="h-7 text-[10px] rounded-lg bg-slate-950 border border-slate-800 px-2 font-semibold text-foreground outline-none"
+                            className={cn(
+                              "bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer",
+                              isDone ? "text-emerald-400 border-emerald-500/40" : "text-foreground"
+                            )}
                           >
                             <option value="TODO">To Do</option>
                             <option value="IN_PROGRESS">In Progress</option>
@@ -390,72 +573,60 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
                           </select>
 
                           {/* 1-Click Timer Button */}
-                          {isCurrentTiming ? (
-                            <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 font-mono text-[10px] h-7 px-2.5 animate-pulse">
-                              Timing
-                            </Badge>
-                          ) : isDone ? (
-                            <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] h-7 px-2.5">
-                              Completed
-                            </Badge>
-                          ) : (
-                            <Button
-                              size="sm"
-                              onClick={() => handleStartTimer(task)}
-                              className="h-7 text-[10px] font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm flex items-center gap-1 px-2.5"
-                            >
-                              <Play className="h-3 w-3 fill-current" /> Start
-                            </Button>
-                          )}
+                          <Button
+                            size="sm"
+                            variant={isCurrentTiming ? "destructive" : "outline"}
+                            onClick={() => (isCurrentTiming ? handleStopTimer() : handleStartTimer(task))}
+                            className={cn(
+                              "h-8 px-2.5 text-xs font-semibold border-slate-700",
+                              isCurrentTiming ? "bg-red-500/20 text-red-400 border-red-500/40" : "hover:bg-slate-800"
+                            )}
+                          >
+                            {isCurrentTiming ? (
+                              <Square className="h-3 w-3 fill-current mr-1" />
+                            ) : (
+                              <Play className="h-3 w-3 text-emerald-400 mr-1" />
+                            )}
+                            {isCurrentTiming ? "Stop" : "Time"}
+                          </Button>
                         </div>
                       </div>
 
-                      {/* ── PROGRESSIVE DISCLOSURE: SUBTASKS & MICROTASKS ── */}
+                      {/* Expanded Subtasks & Microtasks Checklist */}
                       {isExpanded && (
-                        <div className="px-12 pb-4 pt-1 bg-slate-950/40 border-t border-slate-800/40 space-y-3 animate-fade-in text-xs">
-                          {task.subtasks && task.subtasks.length > 0 ? (
+                        <div className="bg-slate-950/80 p-4 border-t border-slate-800/80 space-y-3 animate-fade-in text-xs">
+                          {(!task.subtasks || task.subtasks.length === 0) ? (
+                            <p className="text-muted-foreground text-xs">No sub-tasks attached. Manage in Project Work tab.</p>
+                          ) : (
                             <div className="space-y-2">
-                              <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-                                Subtasks &amp; Microtask Checklist:
-                              </p>
+                              <p className="font-bold text-foreground text-xs">Subtasks &amp; Deliverable Checklist:</p>
                               {task.subtasks.map(sub => (
-                                <div key={sub.id} className="space-y-1.5 pl-2 border-l-2 border-slate-800">
-                                  <label className="flex items-center gap-2 cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={sub.isDone}
-                                      onChange={() => handleToggleSubtask(task.id, sub.id)}
-                                      className="rounded border-slate-700 bg-slate-900 text-primary focus:ring-0"
-                                    />
-                                    <span className={cn(sub.isDone && "line-through text-muted-foreground")}>
+                                <div key={sub.id} className="space-y-1 pl-2 border-l border-slate-800">
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleSubtask(task.id, sub.id)}
+                                      className="text-muted-foreground hover:text-foreground"
+                                    >
+                                      {sub.isDone ? (
+                                        <CheckSquare className="h-4 w-4 text-emerald-400" />
+                                      ) : (
+                                        <Square className="h-4 w-4 text-muted-foreground" />
+                                      )}
+                                    </button>
+                                    <span className={cn(sub.isDone ? "line-through text-muted-foreground" : "text-slate-300 font-medium")}>
                                       {sub.name}
                                     </span>
-                                  </label>
-
-                                  {/* Microtasks */}
-                                  {sub.microtasks && (
-                                    <div className="pl-6 space-y-1">
-                                      {sub.microtasks.map(micro => (
-                                        <label key={micro.id} className="flex items-center gap-2 cursor-pointer text-[11px] text-muted-foreground">
-                                          <input
-                                            type="checkbox"
-                                            checked={micro.isDone}
-                                            onChange={() => handleToggleMicrotask(task.id, sub.id, micro.id)}
-                                            className="rounded border-slate-800 bg-slate-950 text-primary focus:ring-0 h-3 w-3"
-                                          />
-                                          <span className={cn(micro.isDone && "line-through opacity-60")}>
-                                            {micro.name}
-                                          </span>
-                                        </label>
-                                      ))}
-                                    </div>
-                                  )}
+                                  </div>
                                 </div>
                               ))}
                             </div>
-                          ) : (
-                            <p className="text-[11px] text-muted-foreground">No subtasks defined. Log time or toggle status above.</p>
                           )}
+                          <div className="pt-2">
+                            <Link href={`/dashboard/projects/${task.projectId}`} className="text-primary hover:underline text-xs font-semibold flex items-center gap-1">
+                              Open Full Project Workspace <ArrowRight className="h-3 w-3" />
+                            </Link>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -466,47 +637,41 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
           </CardContent>
         </Card>
       ) : (
-        /* ── VIEW 2: COMPACT BOARD VIEW ── */
+        /* ── VIEW 2: BOARD (KANBAN) VIEW ── */
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          {(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"] as const).map(colStatus => {
-            const colTasks = filteredTasks.filter(t => t.status === colStatus)
-            const colLabels: Record<string, string> = {
-              TODO: "To Do",
-              IN_PROGRESS: "In Progress",
-              IN_REVIEW: "Needs Review",
-              DONE: "Completed",
-            }
-
+          {[
+            { status: "TODO", label: "To Do", color: "border-slate-700" },
+            { status: "IN_PROGRESS", label: "In Progress", color: "border-primary/40" },
+            { status: "IN_REVIEW", label: "In Review", color: "border-amber-500/40" },
+            { status: "DONE", label: "Done", color: "border-emerald-500/40" },
+          ].map(col => {
+            const colTasks = filteredTasks.filter(t => t.status === col.status)
             return (
-              <div key={colStatus} className="space-y-3">
+              <div key={col.status} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                  <span className="text-xs font-bold text-foreground">{colLabels[colStatus]}</span>
-                  <Badge variant="outline" className="font-mono text-[10px]">
+                  <h3 className="font-bold text-xs text-foreground uppercase tracking-wider">{col.label}</h3>
+                  <Badge variant="outline" className="text-[10px] font-mono border-slate-700">
                     {colTasks.length}
                   </Badge>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-2.5 min-h-[300px]">
                   {colTasks.map(task => (
-                    <Card key={task.id} className="border-slate-800 bg-slate-900/80 p-3 space-y-2 shadow-sm">
+                    <Card key={task.id} className="border-slate-800 bg-slate-950 p-3 shadow-md space-y-2">
                       <div className="space-y-1">
-                        <Link href={`/dashboard/projects/${task.projectId}`} className="text-[10px] text-primary hover:underline font-mono block">
-                          {task.projectName}
-                        </Link>
-                        <h4 className="text-xs font-bold text-foreground leading-tight">{task.name}</h4>
+                        <span className="font-semibold text-xs text-foreground block">{task.name}</span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] text-primary font-mono">{task.projectName}</span>
+                          {task.isPreTask && (
+                            <span className="text-[9px] bg-amber-500/20 text-amber-400 px-1 rounded font-bold">Pre</span>
+                          )}
+                        </div>
                       </div>
-
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-800/60 text-[10px]">
-                        <span className="text-muted-foreground font-mono">{task.loggedHours}h / {task.estimatedHours}h</span>
-                        {task.status !== "DONE" && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleStartTimer(task)}
-                            className="h-6 px-2 text-[9px] bg-primary text-primary-foreground font-semibold"
-                          >
-                            <Play className="h-2.5 w-2.5 mr-1 fill-current" /> Start
-                          </Button>
-                        )}
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
+                        <span className="text-muted-foreground font-mono">{task.estimatedHours}h est</span>
+                        <Button size="sm" variant="ghost" onClick={() => handleStartTimer(task)} className="h-6 text-[10px] text-primary px-1.5">
+                          <Play className="h-3 w-3 mr-0.5 text-emerald-400" /> Start
+                        </Button>
                       </div>
                     </Card>
                   ))}
@@ -514,6 +679,110 @@ export function WorkHubClient({ initialTasks, currentUserId, userName, role }: P
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* ── QUICK ADD TASK MODAL ── */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl w-full max-w-lg p-6 space-y-4 text-foreground animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="font-bold text-base flex items-center gap-2">
+                  <Plus className="h-4 w-4 text-primary" /> Create New Studio Task
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Assign to project and stage immediately.</p>
+              </div>
+              <button type="button" onClick={() => setShowAddModal(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTask} className="space-y-3.5 text-xs">
+              <div>
+                <Label className="text-muted-foreground block mb-1">Target Project</Label>
+                <select
+                  value={newTaskProjectId}
+                  onChange={e => {
+                    setNewTaskProjectId(e.target.value)
+                    setNewTaskStageId("")
+                  }}
+                  required
+                  className="w-full h-9 bg-slate-950 border border-slate-800 rounded-xl px-3 text-xs text-foreground"
+                >
+                  {projects.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.service_type || "PROJECT"})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <Label className="text-muted-foreground block mb-1">Stage / Phase (Optional)</Label>
+                <select
+                  value={newTaskStageId}
+                  onChange={e => setNewTaskStageId(e.target.value)}
+                  className="w-full h-9 bg-slate-950 border border-slate-800 rounded-xl px-3 text-xs text-foreground"
+                >
+                  <option value="">General Project Execution</option>
+                  {availableStagesForProject.map(s => (
+                    <option key={s.id} value={s.id}>
+                      {s.stage_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <Label className="text-muted-foreground block mb-1">Task Deliverable Name</Label>
+                <Input
+                  required
+                  autoFocus
+                  placeholder="e.g., Figma Token Export & Component Auto-Layout"
+                  value={newTaskName}
+                  onChange={e => setNewTaskName(e.target.value)}
+                  className="h-9 bg-slate-950 border-slate-800 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-muted-foreground block mb-1">Estimated Hours</Label>
+                  <Input
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    value={newTaskHours}
+                    onChange={e => setNewTaskHours(e.target.value)}
+                    className="h-9 bg-slate-950 border-slate-800 text-xs"
+                  />
+                </div>
+                <div>
+                  <Label className="text-muted-foreground block mb-1">Priority</Label>
+                  <select
+                    value={newTaskPriority}
+                    onChange={e => setNewTaskPriority(e.target.value)}
+                    className="w-full h-9 bg-slate-950 border border-slate-800 rounded-xl px-3 text-xs text-foreground"
+                  >
+                    <option value="NORMAL">P3 - Normal</option>
+                    <option value="HIGH">P2 - High</option>
+                    <option value="URGENT">P1 - Urgent</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddModal(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={isCreatingTask} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
+                  {isCreatingTask ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
+                  Create &amp; Add to Feed
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

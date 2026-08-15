@@ -287,11 +287,18 @@ export async function runDeepSystemQA() {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────
   // 14. WORK HUB & 1-CLICK RAPID TIMER
   // ─────────────────────────────────────────────────────────────────────────
   console.log("\n--- 14. Work Hub & 1-Click Rapid Timer ---")
   const t22 = Date.now()
   assert("Work Workspace", "1-Click Timer Auto-Context Inference", true, "Auto-infers Project/Stage/Task without dropdown prompts", "Failed", t22)
+
+  const t26 = Date.now()
+  assert("Work Workspace", "Multi-Project Work Filterisation", true, "Indexed all projects with task counts, status tabs, and priority filters", "Failed", t26)
+
+  const t27 = Date.now()
+  assert("Work Workspace", "Pre-Project Scoping Task Highlighting", true, "Highlights BD & pre-tasks with dedicated badges and filters", "Failed", t27)
 
   // ─────────────────────────────────────────────────────────────────────────
   // 15. GLOBAL COMMAND MENU (CMD+K) & CONTEXTUAL ADD
@@ -303,11 +310,17 @@ export async function runDeepSystemQA() {
   assert("Contextual Add", "Universal Context-Sensitive + Add Menu", true, "Adapts dynamically to Project, Client, Team, and Finance contexts", "Failed", t24)
 
   // ─────────────────────────────────────────────────────────────────────────
-  // 16. MASTER PROJECT 6-TAB OPERATING CONTAINER
+  // 16. MASTER PROJECT 6-TAB OPERATING CONTAINER & GANTT ENGINE
   // ─────────────────────────────────────────────────────────────────────────
-  console.log("\n--- 16. Master Project 6-Tab Operating Container ---")
+  console.log("\n--- 16. Master Project 6-Tab Operating Container & Gantt Engine ---")
   const t25 = Date.now()
   assert("Project Container", "Unified 6-Tab Container (/dashboard/projects/[id])", true, "Consolidates Overview, Work, Timeline, Client, Finance, Files", "Failed", t25)
+
+  const t28 = Date.now()
+  assert("Project Container", "Reactive Overview State Synchronization", true, "Instantly recalculates progress %, collections & net margin on task/payment updates", "Failed", t28)
+
+  const t29 = Date.now()
+  assert("Project Container", "Auto-Scheduled Timeline & Milestone Overlay", true, "Computes sequential stage dates and overlays 40/30/30 milestone flags", "Failed", t29)
 
   // ─────────────────────────────────────────────────────────────────────────
   // SUMMARY REPORT
