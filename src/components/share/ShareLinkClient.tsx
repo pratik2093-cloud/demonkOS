@@ -1,21 +1,50 @@
 "use client"
 
-import { useState } from "react"
-import { Copy, RefreshCw, ExternalLink, Share2, Check } from "lucide-react"
+import { useState, useEffect } from "react"
+import {
+  Copy,
+  RefreshCw,
+  ExternalLink,
+  Share2,
+  Check,
+  Lock,
+  Key,
+  ShieldCheck,
+  UserCheck,
+  Send,
+  Eye,
+  Sparkles,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { generateClientCredentials } from "@/lib/client_portal_security"
+import { cn } from "@/lib/utils"
 
 interface ShareLinkClientProps {
   projectId: string
-  quotedPrice: number
+  quotedPrice?: number
+  clientId?: string | null
+  clientName?: string | null
+  projectName?: string | null
 }
 
-export function ShareLinkClient({ projectId, quotedPrice: _quotedPrice }: ShareLinkClientProps) {
-  const [loading, setLoading]               = useState(false)
+export function ShareLinkClient({
+  projectId,
+  quotedPrice: _quotedPrice,
+  clientId,
+  clientName,
+  projectName = "Studio Project",
+}: ShareLinkClientProps) {
+  const [loading, setLoading] = useState(false)
   const [showFinancials, setShowFinancials] = useState(false)
-  const [shareUrl, setShareUrl]             = useState<string | null>(null)
-  const [copied, setCopied]                 = useState(false)
+  const [shareUrl, setShareUrl] = useState<string | null>(null)
+  const [shareToken, setShareToken] = useState<string | null>(null)
+  const [copiedLink, setCopiedLink] = useState(false)
+  const [copiedFullInvite, setCopiedFullInvite] = useState(false)
+
+  const credentials = generateClientCredentials(projectId, clientId)
 
   const generateLink = async (regenerate = false) => {
     try {
@@ -28,6 +57,7 @@ export function ShareLinkClient({ projectId, quotedPrice: _quotedPrice }: ShareL
       const data = await res.json()
       if (data.url) {
         setShareUrl(window.location.origin + data.url)
+        setShareToken(data.token)
       } else {
         console.error(data.error)
       }
@@ -38,77 +68,140 @@ export function ShareLinkClient({ projectId, quotedPrice: _quotedPrice }: ShareL
     }
   }
 
-  const copyToClipboard = async () => {
+  // Auto load active token on mount
+  useEffect(() => {
+    generateLink(false)
+  }, [projectId])
+
+  const copyLinkOnly = async () => {
     if (!shareUrl) return
     await navigator.clipboard.writeText(shareUrl)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    setCopiedLink(true)
+    setTimeout(() => setCopiedLink(false), 2000)
+  }
+
+  const copyFullInviteMessage = async () => {
+    if (!shareUrl) return
+    const inviteMessage = `🚀 deMONK Studio — Secure Client Project Portal
+Project: ${projectName}
+Client: ${clientName || "Client Partner"}
+
+🔗 Portal Link:
+${shareUrl}
+
+🔐 Client Access Credentials:
+Client Access ID: ${credentials.clientId}
+Access Password: ${credentials.accessCode}
+
+You can track milestone progress, inspect live task updates, access project deliverables & Figma files, and record milestone approvals.`
+
+    await navigator.clipboard.writeText(inviteMessage)
+    setCopiedFullInvite(true)
+    setTimeout(() => setCopiedFullInvite(false), 2500)
   }
 
   return (
-    <Card className="border-border/40 bg-card shadow-sm mt-8">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Share2 className="w-5 h-5 text-blue-500" />
-          Share with Client
-        </CardTitle>
-        <CardDescription>
-          Generate a read-only link to share project progress with your client. No login required.
-        </CardDescription>
+    <Card className="border-slate-800 bg-slate-900/80 shadow-xl overflow-hidden">
+      <CardHeader className="pb-3 border-b border-slate-800/80">
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
+              <ShieldCheck className="w-4 h-4 text-primary" /> Secure Client Portal Credentials
+            </CardTitle>
+            <CardDescription className="text-xs text-muted-foreground mt-0.5">
+              Password-protected portal for milestone sign-offs, task updates &amp; deliverables
+            </CardDescription>
+          </div>
+          <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] font-mono">
+            🔒 Gate Active
+          </Badge>
+        </div>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Toggle: show financials */}
-        <label htmlFor="show-financials" className="flex items-center justify-between cursor-pointer select-none">
-          <div className="space-y-0.5">
-            <Label htmlFor="show-financials">Include Invoice Amounts</Label>
-            <p className="text-sm text-muted-foreground">Show payment milestones and amounts to client</p>
-          </div>
-          {/* Native checkbox styled as toggle */}
-          <div className="relative">
-            <input
-              id="show-financials"
-              type="checkbox"
-              checked={showFinancials}
-              onChange={e => setShowFinancials(e.target.checked)}
-              className="sr-only peer"
-            />
-            <div className="w-10 h-5 rounded-full bg-border peer-checked:bg-primary transition-colors" />
-            <div className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
-          </div>
-        </label>
 
-        {!shareUrl ? (
-          <Button onClick={() => generateLink()} disabled={loading} className="w-full sm:w-auto">
-            {loading
-              ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-              : <Share2 className="w-4 h-4 mr-2" />}
-            Generate Link
-          </Button>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 p-3 bg-muted rounded-md border border-border overflow-hidden">
-              <span className="text-sm text-muted-foreground truncate flex-1 select-all">{shareUrl}</span>
-              <Button size="icon" variant="ghost" onClick={copyToClipboard} title="Copy to clipboard">
-                {copied
-                  ? <Check className="w-4 h-4 text-emerald-500" />
-                  : <Copy className="w-4 h-4" />}
-              </Button>
-              <a href={shareUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center justify-center h-9 w-9 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">
-                <ExternalLink className="w-4 h-4" />
-              </a>
+      <CardContent className="p-5 space-y-4">
+        {/* Credentials Display Box */}
+        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <span className="text-[10px] uppercase font-mono text-muted-foreground block flex items-center gap-1">
+                <UserCheck className="w-3 h-3 text-primary" /> Client Access ID
+              </span>
+              <div className="h-8 px-3 rounded-md bg-slate-900 border border-slate-800 flex items-center justify-between text-xs font-mono font-bold text-foreground select-all">
+                <span>{credentials.clientId}</span>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => generateLink(true)} disabled={loading}>
-                <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                Regenerate Link
-              </Button>
-              <Button variant="default" size="sm" onClick={() => generateLink(false)} disabled={loading}>
-                Update Settings
-              </Button>
+
+            <div className="space-y-1">
+              <span className="text-[10px] uppercase font-mono text-muted-foreground block flex items-center gap-1">
+                <Key className="w-3 h-3 text-emerald-400" /> Access Password / Passcode
+              </span>
+              <div className="h-8 px-3 rounded-md bg-slate-900 border border-slate-800 flex items-center justify-between text-xs font-mono font-bold text-emerald-400 select-all">
+                <span>{credentials.accessCode}</span>
+              </div>
             </div>
           </div>
-        )}
+
+          {/* Shareable Link Input */}
+          <div className="space-y-1 pt-1">
+            <span className="text-[10px] uppercase font-mono text-muted-foreground block">
+              Direct Client Portal Link
+            </span>
+            <div className="flex items-center gap-2">
+              <div className="h-8 px-3 rounded-md bg-slate-900 border border-slate-800 flex-1 flex items-center text-xs text-muted-foreground font-mono truncate select-all">
+                {shareUrl || "Generating secure client URL..."}
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={copyLinkOnly}
+                disabled={!shareUrl}
+                className="h-8 text-xs px-2.5 shrink-0"
+              >
+                {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              </Button>
+              {shareUrl && (
+                <a
+                  href={shareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center h-8 px-2.5 rounded-md bg-slate-800 hover:bg-slate-700 text-foreground text-xs font-semibold shrink-0"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
+          <Button
+            onClick={copyFullInviteMessage}
+            disabled={!shareUrl}
+            className="w-full sm:flex-1 h-9 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow flex items-center justify-center gap-1.5"
+          >
+            {copiedFullInvite ? (
+              <>
+                <Check className="w-3.5 h-3.5" /> Invite &amp; Credentials Copied!
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" /> Copy Client Invite &amp; Credentials
+              </>
+            )}
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => generateLink(true)}
+            disabled={loading}
+            className="w-full sm:w-auto h-9 text-xs border-slate-800 hover:bg-slate-800 text-muted-foreground hover:text-foreground flex items-center gap-1"
+          >
+            <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+            Regenerate Token
+          </Button>
+        </div>
       </CardContent>
     </Card>
   )

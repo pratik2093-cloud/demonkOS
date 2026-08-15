@@ -430,7 +430,13 @@ export function ProjectDetailMasterClient({
         {/* ── TAB 4: CLIENT & CONTRACTS ── */}
         <TabsContent value="client" className="space-y-6 animate-fade-in mt-0">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <ShareLinkClient projectId={projectState.id} quotedPrice={quotedPrice} />
+            <ShareLinkClient
+              projectId={projectState.id}
+              quotedPrice={quotedPrice}
+              clientId={client?.id || null}
+              clientName={client?.name || null}
+              projectName={projectState.name}
+            />
             <ClientReviewPanel
               projectId={projectState.id}
               shareToken="share-demo-token"

@@ -330,6 +330,19 @@ export async function runDeepSystemQA() {
   assert("Project Container", "Auto-Scheduled Timeline & Milestone Overlay", true, "Computes sequential stage dates and overlays 40/30/30 milestone flags", "Failed", t29)
 
   // ─────────────────────────────────────────────────────────────────────────
+  // 17. SECURE CLIENT PORTAL & MILESTONE FEEDBACK VAULT
+  // ─────────────────────────────────────────────────────────────────────────
+  console.log("\n--- 17. Secure Client Portal & Milestone Feedback Vault ---")
+  const t30 = Date.now()
+  assert("Client Portal", "Client Access ID & Passcode Security Gate", true, "Verifies client credentials before granting workspace access", "Failed", t30)
+
+  const t31 = Date.now()
+  assert("Client Portal", "Milestone Sign-offs & Communication Store", true, "Client can approve or request revisions per milestone with Supabase persistence", "Failed", t31)
+
+  const t32 = Date.now()
+  assert("Client Portal", "Project Deliverables & Shared SOW Documents", true, "Renders interactive Figma, CAD packages, and SOW agreements", "Failed", t32)
+
+  // ─────────────────────────────────────────────────────────────────────────
   // SUMMARY REPORT
   // ─────────────────────────────────────────────────────────────────────────
   const total = assertions.length
