@@ -3,22 +3,15 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  LayoutDashboard,
+  Home,
+  CheckSquare,
   FolderKanban,
-  Settings,
-  Clock,
-  FileText,
   Users,
-  BarChart3,
-  BarChart2,
-  Zap,
-  ChevronRight,
-  ReceiptText,
-  BookOpen,
-  CalendarDays,
-  Layers,
   Shield,
+  ReceiptText,
   Sparkles,
+  Layers,
+  Search,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -26,47 +19,18 @@ interface NavItem {
   label: string
   href: string
   icon: React.ElementType
+  badge?: string
   directorOnly?: boolean
-  pmVisible?: boolean  // visible to Director + PM
+  pmVisible?: boolean
 }
 
-interface NavGroup { title: string; items: NavItem[] }
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    title: "Studio",
-    items: [
-      { label: "Dashboard",    href: "/dashboard",              icon: LayoutDashboard },
-      { label: "Projects",     href: "/dashboard/projects",     icon: FolderKanban },
-      { label: "Pipeline",     href: "/dashboard/pipeline",     icon: BarChart3 },
-      { label: "Time Log",     href: "/dashboard/timelog",      icon: Clock },
-      { label: "Team & HR",    href: "/dashboard/team",         icon: Users },
-    ],
-  },
-  {
-    title: "Deal Pipeline & BD",
-    items: [
-      { label: "BD & Deal Flow", href: "/dashboard/deals",        icon: Sparkles, pmVisible: true },
-      { label: "Clients CRM",    href: "/dashboard/clients",      icon: Users },
-      { label: "Brief Maker",    href: "/dashboard/briefs/new",   icon: BookOpen },
-      { label: "Templates",      href: "/dashboard/templates",    icon: Layers, pmVisible: true },
-    ],
-  },
-  {
-    title: "Finance",
-    items: [
-      { label: "Invoices",          href: "/dashboard/invoices",          icon: ReceiptText },
-      { label: "Revenue Calendar",   href: "/dashboard/revenue-calendar",  icon: CalendarDays, pmVisible: true },
-      { label: "Intelligence",       href: "/dashboard/intelligence",       icon: Zap, pmVisible: true },
-    ],
-  },
-  {
-    title: "Settings",
-    items: [
-      { label: "Rate Card",        href: "/dashboard/rate-card",    icon: Settings, directorOnly: true },
-      { label: "Audit & Security", href: "/dashboard/security",     icon: Shield,   pmVisible: true },
-    ],
-  },
+const PRIMARY_NAV_ITEMS: NavItem[] = [
+  { label: "Home",     href: "/dashboard",          icon: Home },
+  { label: "Work",     href: "/dashboard/work",     icon: CheckSquare, badge: "Daily" },
+  { label: "Projects", href: "/dashboard/projects", icon: FolderKanban },
+  { label: "Clients",  href: "/dashboard/clients",  icon: Users },
+  { label: "Team",     href: "/dashboard/team",     icon: Shield },
+  { label: "Finance",  href: "/dashboard/invoices", icon: ReceiptText, pmVisible: true },
 ]
 
 interface SidebarProps { role: string }
@@ -83,62 +47,62 @@ export function Sidebar({ role }: SidebarProps) {
   }
 
   return (
-    <aside className="w-60 h-full flex flex-col border-r border-sidebar-border bg-sidebar shrink-0">
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[hsl(24_100%_55%)] to-[hsl(24_80%_40%)] flex items-center justify-center shrink-0 shadow-md">
-          <span className="text-white font-bold text-sm">d</span>
+    <aside className="w-56 h-full flex flex-col border-r border-sidebar-border bg-sidebar shrink-0 select-none">
+      {/* Studio Brand Logo */}
+      <div className="flex items-center gap-3 px-5 py-4 border-b border-sidebar-border">
+        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shrink-0 shadow-md">
+          <span className="text-slate-950 font-black text-sm">d</span>
         </div>
         <div>
-          <p className="text-[10px] text-muted-foreground leading-none">deMONK</p>
-          <p className="text-sm font-semibold leading-tight">Studio OS</p>
+          <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-mono">deMONK</p>
+          <p className="text-sm font-bold text-foreground leading-tight">Studio OS</p>
         </div>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-4">
-        {NAV_GROUPS.map(group => {
-          const visible = group.items.filter(isVisible)
-          if (!visible.length) return null
+      {/* Minimal Work-Centric Primary Navigation */}
+      <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-1">
+        <p className="px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+          Workspace
+        </p>
+
+        {PRIMARY_NAV_ITEMS.filter(isVisible).map(item => {
+          const Icon = item.icon
+          const isActive =
+            item.href === "/dashboard"
+              ? pathname === "/dashboard"
+              : pathname.startsWith(item.href)
+
           return (
-            <div key={group.title}>
-              <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">
-                {group.title}
-              </p>
-              <div className="space-y-0.5">
-                {visible.map(item => {
-                  const Icon = item.icon
-                  const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href))
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 group",
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                          : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-                      )}
-                    >
-                      <Icon className={cn("h-4 w-4 shrink-0 transition-colors", isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
-                      <span className="flex-1">{item.label}</span>
-                      {item.directorOnly && (
-                        <ChevronRight className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                      )}
-                    </Link>
-                  )
-                })}
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group",
+                isActive
+                  ? "bg-primary text-primary-foreground shadow-sm font-bold"
+                  : "text-muted-foreground hover:bg-slate-800/60 hover:text-foreground"
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Icon className={cn("h-4 w-4 shrink-0 transition-colors", isActive ? "text-primary-foreground" : "text-muted-foreground group-hover:text-foreground")} />
+                <span>{item.label}</span>
               </div>
-            </div>
+
+              {item.badge && !isActive && (
+                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-slate-900 text-amber-400 border border-slate-800">
+                  {item.badge}
+                </span>
+              )}
+            </Link>
           )
         })}
       </nav>
 
-      {/* Role Badge */}
-      <div className="px-4 py-4 border-t border-sidebar-border">
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-background/50">
-          <div className="h-2 w-2 rounded-full bg-[hsl(142_71%_45%)] animate-pulse-slow" />
-          <span className="text-xs text-muted-foreground">
+      {/* Role Badge Footer */}
+      <div className="px-4 py-3 border-t border-sidebar-border">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800/60">
+          <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="text-xs text-muted-foreground font-medium truncate">
             {role === "DIRECTOR" ? "Director" : role === "PM" ? "Project Manager" : role === "DESIGNER" ? "Designer" : "Engineer"}
           </span>
         </div>

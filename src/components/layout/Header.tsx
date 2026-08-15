@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { LogOut } from "lucide-react"
 import { NotificationBell } from "@/components/notifications/NotificationBell"
+import { CommandMenu } from "@/components/common/CommandMenu"
+import { ContextualAddMenu } from "@/components/common/ContextualAddMenu"
 
 interface HeaderProps {
   userName: string
@@ -39,31 +41,34 @@ export function Header({ userName, role, userEmail }: HeaderProps) {
     .slice(0, 2)
 
   return (
-    <header className="h-14 border-b border-border/50 flex items-center justify-between px-6 shrink-0 bg-background/80 backdrop-blur-sm">
-      {/* Left — page context (filled by children via slot in future) */}
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-muted-foreground">deMONK Studio OS</span>
+    <header className="h-14 border-b border-border/50 flex items-center justify-between px-4 sm:px-6 shrink-0 bg-background/80 backdrop-blur-sm gap-3">
+      {/* Left / Center — Global Command & Search (⌘K) */}
+      <div className="flex items-center gap-3 flex-1 max-w-md">
+        <CommandMenu />
       </div>
 
-      {/* Right — user actions */}
-      <div className="flex items-center gap-3">
-        {/* Notifications */}
+      {/* Right — Contextual Add, Notifications, User info */}
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        {/* Universal Contextual + Add */}
+        <ContextualAddMenu />
+
+        {/* Actionable Notifications */}
         <NotificationBell />
 
-        {/* User info */}
+        {/* User info & Logout */}
         <div className="flex items-center gap-2.5 pl-2 border-l border-border/50">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[hsl(24_100%_55%)] to-[hsl(24_80%_40%)] flex items-center justify-center text-white text-xs font-bold shadow">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-slate-950 text-xs font-black shadow-sm">
             {initials}
           </div>
-          <div className="hidden sm:block">
-            <p className="text-sm font-medium leading-none">{userName}</p>
-            <div className="mt-0.5">
-              <Badge variant={roleConfig.variant} className="text-[10px] px-1.5 py-0 h-4">
+          <div className="hidden md:block">
+            <p className="text-xs font-bold leading-none text-foreground">{userName}</p>
+            <div className="mt-1">
+              <Badge variant={roleConfig.variant} className="text-[9px] px-1.5 py-0 h-3.5">
                 {roleConfig.label}
               </Badge>
             </div>
           </div>
-          <Button variant="ghost" size="icon" onClick={handleLogout} className="text-muted-foreground hover:text-destructive">
+          <Button variant="ghost" size="icon" onClick={handleLogout} className="text-muted-foreground hover:text-destructive h-8 w-8">
             <LogOut className="h-4 w-4" />
           </Button>
         </div>

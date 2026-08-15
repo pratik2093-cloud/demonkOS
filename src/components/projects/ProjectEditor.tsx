@@ -553,7 +553,7 @@ export function ProjectEditor({
       )
       if (!res.ok) throw new Error(await res.text())
       const data = await res.json()
-      if (isNew) router.push(`/dashboard/projects/${data.id}/edit`)
+      if (isNew) router.push(`/dashboard/projects/${data.id}`)
       setSavedAt(new Date())
     } catch (e: unknown) {
       setSaveError(e instanceof Error ? e.message : "Save failed")

@@ -73,10 +73,10 @@ export default async function ProjectsPage() {
               {projects.map((p: any) => (
                 <tr key={p.id} className="border-b border-border/30 hover:bg-muted/20 transition-colors group">
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{p.name}</span>
+                    <Link href={`/dashboard/projects/${p.id}`} className="flex items-center gap-2 hover:text-primary transition-colors">
+                      <span className="font-semibold text-foreground">{p.name}</span>
                       {p.pricing_locked && <Lock className="h-3 w-3 text-[hsl(38_92%_50%)]" />}
-                    </div>
+                    </Link>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{p.clients?.name ?? "—"}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{String(p.service_type).replace(/_/g, " ")}</td>
@@ -98,11 +98,8 @@ export default async function ProjectsPage() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Link href={`/dashboard/projects/${p.id}/tasks`}>
-                        <Button variant="ghost" size="sm">Tasks</Button>
-                      </Link>
-                      <Link href={`/dashboard/projects/${p.id}/edit`}>
-                        <Button variant="ghost" size="sm">Edit →</Button>
+                      <Link href={`/dashboard/projects/${p.id}`}>
+                        <Button size="sm" className="h-7 text-xs bg-primary text-primary-foreground font-semibold">Open →</Button>
                       </Link>
                     </div>
                   </td>
