@@ -22,6 +22,36 @@ const SECTIONS = ["Client & Project", "Requirements", "Scope", "Timeline", "Pric
 
 const LEAD_STATUS_OPTIONS = ["HOT", "WARM", "COLD", "LOST"]
 
+function TA({ label, value, onChange, rows = 3, placeholder }: { label: string; value: string; onChange: (v: string) => void; rows?: number; placeholder?: string }) {
+  return (
+    <div>
+      <label className="block text-xs font-medium mb-1.5 text-muted-foreground">{label}</label>
+      <textarea
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        rows={rows}
+        placeholder={placeholder}
+        className="w-full text-sm rounded-md border border-border/50 bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary resize-none"
+      />
+    </div>
+  )
+}
+
+function FI({ label, value, onChange, type = "text", placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) {
+  return (
+    <div>
+      <label className="block text-xs font-medium mb-1.5 text-muted-foreground">{label}</label>
+      <Input
+        type={type}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="text-sm"
+      />
+    </div>
+  )
+}
+
 export function BriefFormClient({ projects, clients, initialProjectId, existingBrief }: Props) {
   const [step, setStep] = useState(0)
   const [saving, setSaving]       = useState(false)
@@ -110,23 +140,6 @@ export function BriefFormClient({ projects, clients, initialProjectId, existingB
     }
     setSaving(false)
   }
-
-  const TA = ({ label, value, onChange, rows = 3, placeholder }: { label: string; value: string; onChange: (v: string) => void; rows?: number; placeholder?: string }) => (
-    <div>
-      <label className="block text-xs font-medium mb-1.5 text-muted-foreground">{label}</label>
-      <textarea
-        value={value} onChange={e => onChange(e.target.value)}
-        rows={rows} placeholder={placeholder}
-        className="w-full text-sm rounded-md border border-border/50 bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary resize-none" />
-    </div>
-  )
-
-  const FI = ({ label, value, onChange, type = "text", placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) => (
-    <div>
-      <label className="block text-xs font-medium mb-1.5 text-muted-foreground">{label}</label>
-      <Input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="text-sm" />
-    </div>
-  )
 
   const renderSection = () => {
     switch (step) {
