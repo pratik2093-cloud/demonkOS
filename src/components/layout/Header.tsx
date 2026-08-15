@@ -41,7 +41,7 @@ export function Header({ userName, role, userEmail }: HeaderProps) {
     .slice(0, 2)
 
   return (
-    <header className="h-14 border-b border-border/50 flex items-center justify-between px-4 sm:px-6 shrink-0 bg-background/80 backdrop-blur-sm gap-3">
+    <header className="relative z-40 h-14 border-b border-border/50 flex items-center justify-between px-4 sm:px-6 shrink-0 bg-background/95 backdrop-blur-md gap-3">
       {/* Left / Center — Global Command & Search (⌘K) */}
       <div className="flex items-center gap-3 flex-1 max-w-md">
         <CommandMenu />

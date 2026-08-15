@@ -115,7 +115,7 @@ export function ContextualAddMenu({
       </Button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl p-1.5 z-50 animate-scale-in">
+        <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-1.5 z-[100] ring-1 ring-black/40 animate-scale-in">
           <div className="space-y-0.5">
             {actions.map((act, i) => {
               const Icon = act.icon

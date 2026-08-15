@@ -114,10 +114,10 @@ export function NotificationBell() {
       </Button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-border/80 bg-popover/95 backdrop-blur-md shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-muted/40">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl z-[100] overflow-hidden animate-in fade-in zoom-in-95 duration-100 ring-1 ring-black/40">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/90">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold">Notifications</span>
+              <span className="text-sm font-bold text-foreground">Notifications</span>
               {unreadCount > 0 && (
                 <Badge variant="orange" className="text-[10px] px-1.5 py-0 h-4">
                   {unreadCount} new
@@ -130,7 +130,7 @@ export function NotificationBell() {
                 size="sm"
                 onClick={fetchNotifications}
                 disabled={loading}
-                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-slate-800"
                 title="Refresh"
               >
                 <RefreshCw className={cn("h-3 w-3", loading && "animate-spin")} />
@@ -140,7 +140,7 @@ export function NotificationBell() {
                   variant="ghost"
                   size="sm"
                   onClick={markAllAsRead}
-                  className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-slate-800 flex items-center gap-1"
                 >
                   <CheckCheck className="h-3 w-3" />
                   Mark all read
@@ -149,7 +149,7 @@ export function NotificationBell() {
             </div>
           </div>
 
-          <div className="max-h-[360px] overflow-y-auto divide-y divide-border/30">
+          <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-800/60 bg-slate-900">
             {notifications.length === 0 ? (
               <div className="py-10 text-center text-xs text-muted-foreground">
                 <Check className="h-6 w-6 text-emerald-400 mx-auto mb-2 opacity-80" />
@@ -161,7 +161,7 @@ export function NotificationBell() {
                   key={item.id}
                   className={cn(
                     "p-3.5 flex gap-3 transition-colors text-left",
-                    !item.is_read ? "bg-primary/5 hover:bg-primary/10" : "hover:bg-muted/40"
+                    !item.is_read ? "bg-slate-800/60 hover:bg-slate-800" : "hover:bg-slate-800/30"
                   )}
                 >
                   {getIcon(item.type)}
