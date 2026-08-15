@@ -23,6 +23,12 @@ import {
   Shield,
   Sparkles,
   Layers,
+  Key,
+  Copy,
+  Check,
+  Eye,
+  EyeOff,
+  RefreshCw,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ResourceHeatmapView } from "@/components/resources/ResourceHeatmapView"
@@ -101,14 +107,45 @@ export function TeamHubClient({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState("")
 
-  // Add Member Form
+  // Add Member Form State & Automated Auth
   const [showAddMember, setShowAddMember] = useState(false)
   const [newMemberName, setNewMemberName] = useState("")
   const [newMemberEmail, setNewMemberEmail] = useState("")
   const [newMemberRole, setNewMemberRole] = useState("DESIGNER")
+  const [newMemberPassword, setNewMemberPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [isAddingMember, setIsAddingMember] = useState(false)
   const [addMemberError, setAddMemberError] = useState("")
-  const [addMemberSuccess, setAddMemberSuccess] = useState(false)
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    email: string
+    password: string
+    name: string
+    role: string
+    loginUrl: string
+  } | null>(null)
+  const [copiedCredentials, setCopiedCredentials] = useState(false)
+
+  // Reset Password Modal State
+  const [resetModalMember, setResetModalMember] = useState<TeamMember | null>(null)
+  const [resetCustomPassword, setResetCustomPassword] = useState("")
+  const [isResettingPassword, setIsResettingPassword] = useState(false)
+  const [resetError, setResetError] = useState("")
+  const [resetSuccessData, setResetSuccessData] = useState<{
+    email: string
+    password: string
+    name: string
+    role: string
+  } | null>(null)
+  const [copiedReset, setCopiedReset] = useState(false)
+
+  const generateRandomPassword = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+    let p = ""
+    for (let i = 0; i < 4; i++) {
+      p += chars.charAt(Math.floor(Math.random() * chars.length))
+    }
+    return `Demonk@${p}!`
+  }
 
   const handleApplyLeave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -151,7 +188,7 @@ export function TeamHubClient({
     }
     setAddMemberError("")
     setIsAddingMember(true)
-    setAddMemberSuccess(false)
+    setCreatedCredentials(null)
 
     try {
       const res = await fetch("/api/team", {
@@ -161,28 +198,58 @@ export function TeamHubClient({
           name: newMemberName.trim(),
           email: newMemberEmail.trim(),
           role: newMemberRole,
+          password: newMemberPassword.trim() || undefined,
         }),
       })
 
+      const data = await res.json()
+
       if (res.ok) {
-        const created = await res.json()
-        setMembers(prev => [...prev, created])
-        setAddMemberSuccess(true)
-        setTimeout(() => {
-          setShowAddMember(false)
-          setNewMemberName("")
-          setNewMemberEmail("")
-          setAddMemberSuccess(false)
-          router.refresh()
-        }, 1000)
+        if (data.member) {
+          setMembers(prev => {
+            const filtered = prev.filter(m => m.id !== data.member.id)
+            return [...filtered, data.member]
+          })
+        }
+        if (data.credentials) {
+          setCreatedCredentials(data.credentials)
+        }
+        router.refresh()
       } else {
-        const err = await res.json()
-        setAddMemberError(err.error || "Failed to add team member")
+        setAddMemberError(data.error || "Failed to add team member")
       }
     } catch {
       setAddMemberError("Network error. Please try again.")
     } finally {
       setIsAddingMember(false)
+    }
+  }
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!resetModalMember) return
+    setIsResettingPassword(true)
+    setResetError("")
+    setResetSuccessData(null)
+
+    try {
+      const res = await fetch(`/api/team/${resetModalMember.id}/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: resetCustomPassword.trim() || undefined }),
+      })
+
+      const data = await res.json()
+
+      if (res.ok) {
+        setResetSuccessData(data)
+      } else {
+        setResetError(data.error || "Failed to reset password")
+      }
+    } catch {
+      setResetError("Network error. Please try again.")
+    } finally {
+      setIsResettingPassword(false)
     }
   }
 
@@ -367,75 +434,158 @@ export function TeamHubClient({
               </button>
             </div>
 
-            <form onSubmit={handleAddMember} className="space-y-4">
-              {addMemberError && (
-                <div className="p-2.5 text-xs bg-destructive/10 border border-destructive/20 text-destructive rounded-md">
-                  {addMemberError}
-                </div>
-              )}
-              {addMemberSuccess && (
-                <div className="p-2.5 text-xs bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-md">
-                  ✅ Team member registered successfully!
-                </div>
-              )}
+            {createdCredentials ? (
+              <div className="space-y-4 py-2">
+                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 space-y-3">
+                  <div className="flex items-center gap-2 font-bold text-sm">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                    User Account Authenticated in Supabase!
+                  </div>
+                  <p className="text-xs text-foreground/80 leading-relaxed">
+                    The user has been registered in Supabase Auth and database. Share these credentials with the team member to grant instant access:
+                  </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="memberName">Full Name *</Label>
-                  <Input
-                    id="memberName"
-                    placeholder="e.g. Maya Iyer"
-                    value={newMemberName}
-                    onChange={e => setNewMemberName(e.target.value)}
-                    required
-                    className="h-9 text-xs"
-                  />
+                  <div className="bg-slate-950/80 p-3.5 rounded-lg border border-border/50 font-mono text-xs space-y-1.5 text-foreground">
+                    <div><span className="text-muted-foreground">Portal URL: </span><span className="text-primary font-semibold">/auth/login</span></div>
+                    <div><span className="text-muted-foreground">Name: </span><span className="text-foreground font-semibold">{createdCredentials.name}</span></div>
+                    <div><span className="text-muted-foreground">Email: </span><span className="text-foreground font-semibold">{createdCredentials.email}</span></div>
+                    <div><span className="text-muted-foreground">Initial Password: </span><span className="text-amber-400 font-bold bg-amber-400/10 px-1.5 py-0.5 rounded">{createdCredentials.password}</span></div>
+                    <div><span className="text-muted-foreground">Role: </span><span className="text-foreground font-semibold">{createdCredentials.role}</span></div>
+                  </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="memberEmail">Email Address *</Label>
-                  <Input
-                    id="memberEmail"
-                    type="email"
-                    placeholder="maya@studiodemonk.com"
-                    value={newMemberEmail}
-                    onChange={e => setNewMemberEmail(e.target.value)}
-                    required
-                    className="h-9 text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="memberRole">Studio Role *</Label>
-                  <select
-                    id="memberRole"
-                    value={newMemberRole}
-                    onChange={e => setNewMemberRole(e.target.value)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm"
+                <div className="flex items-center justify-between pt-2 border-t border-border/30">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const text = `👋 Welcome to deMONK Studio OS!\n\nHere are your studio login credentials:\n• Portal: ${window.location.origin}/auth/login\n• Name: ${createdCredentials.name}\n• Email: ${createdCredentials.email}\n• Password: ${createdCredentials.password}\n• Role: ${createdCredentials.role}\n\nPlease log in and update your password if needed.`
+                      navigator.clipboard.writeText(text)
+                      setCopiedCredentials(true)
+                      setTimeout(() => setCopiedCredentials(false), 2500)
+                    }}
+                    className="text-xs font-semibold gap-1.5"
                   >
-                    <option value="DESIGNER">Designer</option>
-                    <option value="ENGINEER">Engineer</option>
-                    <option value="PM">Project Manager</option>
-                    <option value="DIRECTOR">Director</option>
-                  </select>
+                    {copiedCredentials ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedCredentials ? "Copied to Clipboard!" : "Copy Login Invite"}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setShowAddMember(false)
+                      setCreatedCredentials(null)
+                      setNewMemberName("")
+                      setNewMemberEmail("")
+                      setNewMemberPassword("")
+                    }}
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs"
+                  >
+                    Done
+                  </Button>
                 </div>
               </div>
+            ) : (
+              <form onSubmit={handleAddMember} className="space-y-4">
+                {addMemberError && (
+                  <div className="p-2.5 text-xs bg-destructive/10 border border-destructive/20 text-destructive rounded-md">
+                    {addMemberError}
+                  </div>
+                )}
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-border/30">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddMember(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isAddingMember}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold flex items-center gap-1.5 shadow-md"
-                >
-                  {isAddingMember ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
-                  Register Member
-                </Button>
-              </div>
-            </form>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="memberName">Full Name *</Label>
+                    <Input
+                      id="memberName"
+                      placeholder="e.g. Maya Iyer"
+                      value={newMemberName}
+                      onChange={e => setNewMemberName(e.target.value)}
+                      required
+                      className="h-9 text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="memberEmail">Email Address *</Label>
+                    <Input
+                      id="memberEmail"
+                      type="email"
+                      placeholder="maya@studiodemonk.com"
+                      value={newMemberEmail}
+                      onChange={e => setNewMemberEmail(e.target.value)}
+                      required
+                      className="h-9 text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="memberRole">Studio Role *</Label>
+                    <select
+                      id="memberRole"
+                      value={newMemberRole}
+                      onChange={e => setNewMemberRole(e.target.value)}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm"
+                    >
+                      <option value="DESIGNER">Designer</option>
+                      <option value="ENGINEER">Engineer</option>
+                      <option value="PM">Project Manager</option>
+                      <option value="DIRECTOR">Director</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="memberPassword">Initial Password (Optional)</Label>
+                    <button
+                      type="button"
+                      onClick={() => setNewMemberPassword(generateRandomPassword())}
+                      className="text-[11px] text-primary hover:underline flex items-center gap-1 font-mono"
+                    >
+                      <RefreshCw className="h-3 w-3" /> Auto-Generate
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id="memberPassword"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Leave blank to auto-generate a secure password"
+                      value={newMemberPassword}
+                      onChange={e => setNewMemberPassword(e.target.value)}
+                      className="h-9 text-xs pr-10 font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    If left blank, Studio OS will automatically generate a secure password and display it for you to share.
+                  </p>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-border/30">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddMember(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isAddingMember}
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold flex items-center gap-1.5 shadow-md"
+                  >
+                    {isAddingMember ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
+                    Register &amp; Authenticate
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
@@ -688,11 +838,28 @@ export function TeamHubClient({
                           {m.role === "DIRECTOR" ? "Full Studio Control" : m.role === "PM" ? "Project & Invoicing Manager" : "Designer & Execution"}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <Link href={`/dashboard/team/${m.id}`}>
-                            <Button size="sm" variant="outline" className="h-7 text-[10px] font-semibold hover:border-primary">
-                              <Sparkles className="h-3 w-3 mr-1 text-primary" /> Profile &amp; Skills
-                            </Button>
-                          </Link>
+                          <div className="flex items-center justify-end gap-2">
+                            {role === "DIRECTOR" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setResetModalMember(m)
+                                  setResetCustomPassword(generateRandomPassword())
+                                  setResetSuccessData(null)
+                                  setResetError("")
+                                }}
+                                className="h-7 text-[10px] font-semibold hover:border-amber-500 hover:text-amber-400"
+                              >
+                                <Key className="h-3 w-3 mr-1 text-amber-400" /> Reset Password
+                              </Button>
+                            )}
+                            <Link href={`/dashboard/team/${m.id}`}>
+                              <Button size="sm" variant="outline" className="h-7 text-[10px] font-semibold hover:border-primary">
+                                <Sparkles className="h-3 w-3 mr-1 text-primary" /> Profile &amp; Skills
+                              </Button>
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -807,6 +974,135 @@ export function TeamHubClient({
           <SkillMatrixView members={members} projects={projects} />
         </TabsContent>
       </Tabs>
+
+      {/* Director Password Reset Modal */}
+      {resetModalMember && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setResetModalMember(null)}
+        >
+          <div
+            className="bg-slate-900 border border-amber-500/50 shadow-2xl rounded-2xl max-w-lg w-full p-6 space-y-4 text-foreground animate-in zoom-in-95 duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-border/40">
+              <div>
+                <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                  <Key className="h-4 w-4 text-amber-400" /> Reset Password — {resetModalMember.name}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Update login password in Supabase Auth for {resetModalMember.email}
+                </p>
+              </div>
+              <button
+                onClick={() => setResetModalMember(null)}
+                className="p-1 rounded-lg hover:bg-slate-800 text-muted-foreground hover:text-foreground"
+              >
+                <XCircle className="h-4 w-4" />
+              </button>
+            </div>
+
+            {resetSuccessData ? (
+              <div className="space-y-4 py-2">
+                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 space-y-3">
+                  <div className="flex items-center gap-2 font-bold text-sm">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                    Password Updated in Supabase!
+                  </div>
+                  <p className="text-xs text-foreground/80 leading-relaxed">
+                    The new password is now active in Supabase Auth. Share it with {resetSuccessData.name}:
+                  </p>
+
+                  <div className="bg-slate-950/80 p-3.5 rounded-lg border border-border/50 font-mono text-xs space-y-1.5 text-foreground">
+                    <div><span className="text-muted-foreground">Portal URL: </span><span className="text-primary font-semibold">/auth/login</span></div>
+                    <div><span className="text-muted-foreground">Email: </span><span className="text-foreground font-semibold">{resetSuccessData.email}</span></div>
+                    <div><span className="text-muted-foreground">New Password: </span><span className="text-amber-400 font-bold bg-amber-400/10 px-1.5 py-0.5 rounded">{resetSuccessData.password}</span></div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-border/30">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const text = `🔐 Your deMONK Studio OS password has been updated:\n\n• Portal: ${window.location.origin}/auth/login\n• Email: ${resetSuccessData.email}\n• New Password: ${resetSuccessData.password}\n\nPlease log in to access your projects.`
+                      navigator.clipboard.writeText(text)
+                      setCopiedReset(true)
+                      setTimeout(() => setCopiedReset(false), 2500)
+                    }}
+                    className="text-xs font-semibold gap-1.5"
+                  >
+                    {copiedReset ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedReset ? "Copied to Clipboard!" : "Copy Updated Password"}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setResetModalMember(null)
+                      setResetSuccessData(null)
+                      setResetCustomPassword("")
+                    }}
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs"
+                  >
+                    Done
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+                {resetError && (
+                  <div className="p-2.5 text-xs bg-destructive/10 border border-destructive/20 text-destructive rounded-md">
+                    {resetError}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="resetPasswordInput">New Password</Label>
+                    <button
+                      type="button"
+                      onClick={() => setResetCustomPassword(generateRandomPassword())}
+                      className="text-[11px] text-primary hover:underline flex items-center gap-1 font-mono"
+                    >
+                      <RefreshCw className="h-3 w-3" /> Auto-Generate
+                    </button>
+                  </div>
+                  <Input
+                    id="resetPasswordInput"
+                    placeholder="Enter new password or click auto-generate"
+                    value={resetCustomPassword}
+                    onChange={e => setResetCustomPassword(e.target.value)}
+                    required
+                    minLength={6}
+                    className="h-9 text-xs font-mono"
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    Password will be immediately updated in Supabase Auth.
+                  </p>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-border/30">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setResetModalMember(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isResettingPassword}
+                    className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold flex items-center gap-1.5 shadow-md"
+                  >
+                    {isResettingPassword ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Key className="h-3.5 w-3.5" />}
+                    Update Password in Supabase
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
