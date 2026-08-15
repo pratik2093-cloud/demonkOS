@@ -28,6 +28,7 @@ import {
   calculateFullProject, formatINR, formatIndianNumber,
   type StageInput, type PricingResult,
 } from "@/lib/pricing"
+import { getMonkBlueprintForService } from "@/lib/templates"
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -55,44 +56,51 @@ export interface ProjectEditorProps {
   clients: Array<{ id: string; name: string }>
 }
 
-// ── Default stage templates ────────────────────────────────────────────────
-
-const WEBSITE_TEMPLATE: Omit<StageRow, "id">[] = [
-  { stageName: "Discovery & Pre-Work",  roleName: "Sales & Marketing",  hrsPerPerson: 8,  numPeople: 1, hourlyRate: 300, templateEligible: false, hoursReductionPct: 0 },
-  { stageName: "Planning & Sitemap",    roleName: "Project Management", hrsPerPerson: 12, numPeople: 1, hourlyRate: 300, templateEligible: true,  hoursReductionPct: 50 },
-  { stageName: "UX Research",           roleName: "Design Lead",        hrsPerPerson: 20, numPeople: 1, hourlyRate: 400, templateEligible: false, hoursReductionPct: 0 },
-  { stageName: "Concept / Wireframing", roleName: "Design Lead",        hrsPerPerson: 32, numPeople: 1, hourlyRate: 400, templateEligible: true,  hoursReductionPct: 60 },
-  { stageName: "UI Design (Detailing)", roleName: "Designer (Support)", hrsPerPerson: 40, numPeople: 2, hourlyRate: 350, templateEligible: true,  hoursReductionPct: 40 },
-  { stageName: "Front-End Development",roleName: "Engineer/Developer",  hrsPerPerson: 60, numPeople: 1, hourlyRate: 300, templateEligible: false, hoursReductionPct: 0 },
-  { stageName: "CMS / Integration",     roleName: "Engineer/Developer", hrsPerPerson: 24, numPeople: 1, hourlyRate: 300, templateEligible: true,  hoursReductionPct: 70 },
-  { stageName: "QA & Handover",         roleName: "Project Management", hrsPerPerson: 16, numPeople: 1, hourlyRate: 300, templateEligible: false, hoursReductionPct: 0 },
-  { stageName: "Finalisation & Launch", roleName: "Design Lead",        hrsPerPerson: 8,  numPeople: 1, hourlyRate: 400, templateEligible: false, hoursReductionPct: 0 },
-]
-
-const ROLE_NAMES = [
-  "Sales & Marketing",
-  "Project Management",
+export const ROLE_NAMES = [
+  "Director",
+  "Project Manager",
   "Design Lead",
+  "Designer",
   "Designer (Support)",
+  "Engineer",
   "Engineer/Developer",
+  "Sales & Marketing",
   "Content Writer",
   "Photographer",
   "Video Editor",
 ]
 
-const SERVICE_TYPES = [
-  { value: "WEBSITE_DESIGN",   label: "Website Design" },
-  { value: "WEB_APP",          label: "Web App" },
-  { value: "UI_UX_DESIGN",     label: "UI/UX Design" },
-  { value: "BRAND_IDENTITY",   label: "Brand Identity" },
-  { value: "COLLATERALS",      label: "Collaterals" },
-  { value: "INDUSTRIAL_DESIGN",label: "Industrial Design" },
+export const SERVICE_TYPES = [
+  { value: "INDUSTRIAL_DESIGN", label: "Product Design (Hardware / Industrial)" },
+  { value: "WEBSITE_DESIGN",    label: "Digital Design (Website / UIUX)" },
+  { value: "WEB_APP",           label: "Digital Design (Web Application)" },
+  { value: "UI_UX_DESIGN",      label: "Digital Design (UI/UX Mobile App)" },
+  { value: "BRAND_IDENTITY",    label: "Brand Design (Brand Identity & Strategy)" },
+  { value: "COLLATERALS",       label: "Brand Design (Packaging & Collaterals)" },
 ]
 
 function uid() { return Math.random().toString(36).slice(2) }
 
-function makeStageFromTemplate(t: Omit<StageRow, "id">): StageRow {
-  return { ...t, id: uid() }
+export function getStagesForServiceType(
+  serviceType: string,
+  globalRates: ProjectEditorProps["globalRates"]
+): StageRow[] {
+  const blueprint = getMonkBlueprintForService(serviceType)
+  return blueprint.stages.map((s) => {
+    const matched = globalRates.find(
+      (r) => r.role_name.toLowerCase() === s.roleName.toLowerCase()
+    )
+    return {
+      id: uid(),
+      stageName: s.stageName,
+      roleName: s.roleName,
+      hrsPerPerson: s.hrsPerPerson,
+      numPeople: s.numPeople,
+      hourlyRate: matched?.hourly_rate ?? s.hourlyRate,
+      templateEligible: true,
+      hoursReductionPct: 0,
+    }
+  })
 }
 
 // ── Sortable Stage Row ──────────────────────────────────────────────────────
@@ -442,14 +450,17 @@ export function ProjectEditor({
   const router = useRouter()
   const isNew = !projectId
 
-  const defaultSvcDefaults = serviceDefaults["WEBSITE_DESIGN"] ?? { marginPct: 40, commissionPct: 10, negotiationBufferPct: 20 }
+  const defaultInitialServiceType = initialData?.serviceType ?? "INDUSTRIAL_DESIGN"
+  const defaultSvcDefaults = serviceDefaults[defaultInitialServiceType] ?? serviceDefaults["WEBSITE_DESIGN"] ?? { marginPct: 25, commissionPct: 5, negotiationBufferPct: 10 }
 
   // ── State ────────────────────────────────────────────────────────────────
   const [name, setName] = useState(initialData?.name ?? "")
   const [clientId, setClientId] = useState(initialData?.clientId ?? "")
-  const [serviceType, setServiceType] = useState(initialData?.serviceType ?? "WEBSITE_DESIGN")
+  const [serviceType, setServiceType] = useState(defaultInitialServiceType)
   const [stages, setStages] = useState<StageRow[]>(
-    initialData?.stages ?? WEBSITE_TEMPLATE.map(makeStageFromTemplate)
+    initialData?.stages && initialData.stages.length > 0
+      ? initialData.stages
+      : getStagesForServiceType(defaultInitialServiceType, globalRates)
   )
   const [profitMarginPct, setProfitMarginPct] = useState(initialData?.profitMarginPct ?? defaultSvcDefaults.marginPct)
   const [commissionPct, setCommissionPct] = useState(initialData?.commissionPct ?? defaultSvcDefaults.commissionPct)
@@ -465,15 +476,19 @@ export function ProjectEditor({
   // ── Live Pricing Calculation ─────────────────────────────────────────────
   const pricingResult = calculateFullProject(stages, profitMarginPct, commissionPct, negotiationBufferPct)
 
-  // ── Service type change → reset defaults ─────────────────────────────────
-  useEffect(() => {
+  // ── Service type change handler → reactively updates M.O.N.K. stages & financials ─
+  const handleServiceTypeChange = (newType: string) => {
+    setServiceType(newType)
     if (!useCustomPricing) {
-      const defs = serviceDefaults[serviceType] ?? defaultSvcDefaults
+      const defs = serviceDefaults[newType] ?? defaultSvcDefaults
       setProfitMarginPct(defs.marginPct)
       setCommissionPct(defs.commissionPct)
       setNegotiationBufferPct(defs.negotiationBufferPct)
     }
-  }, [serviceType, useCustomPricing])
+    // Update stages dynamically to match the selected service type's M.O.N.K. process!
+    const newStages = getStagesForServiceType(newType, globalRates)
+    setStages(newStages)
+  }
 
   // ── Auto-save ────────────────────────────────────────────────────────────
   const triggerAutoSave = useCallback(() => {
@@ -491,11 +506,11 @@ export function ProjectEditor({
   }, [])
 
   const handleAddStage = useCallback(() => {
-    const defaultRate = globalRates.find((r) => r.role_name === "Designer (Support)")?.hourly_rate ?? 350
+    const defaultRate = globalRates.find((r) => r.role_name === "Designer (Support)" || r.role_name === "Designer")?.hourly_rate ?? 1500
     setStages((prev) => [...prev, {
       id: uid(),
       stageName: `Stage ${prev.length + 1}`,
-      roleName: "Designer (Support)",
+      roleName: "Designer",
       hrsPerPerson: 0,
       numPeople: 1,
       hourlyRate: defaultRate,
@@ -509,12 +524,9 @@ export function ProjectEditor({
   }, [])
 
   const handleResetTemplate = useCallback(() => {
-    const template = WEBSITE_TEMPLATE.map((t) => {
-      const matched = globalRates.find((r) => r.role_name === t.roleName)
-      return makeStageFromTemplate({ ...t, hourlyRate: matched?.hourly_rate ?? t.hourlyRate })
-    })
-    setStages(template)
-  }, [globalRates])
+    const templateStages = getStagesForServiceType(serviceType, globalRates)
+    setStages(templateStages)
+  }, [serviceType, globalRates])
 
   // ── DnD ──────────────────────────────────────────────────────────────────
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
@@ -631,7 +643,7 @@ export function ProjectEditor({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="service-select" className="text-xs">Service Type</Label>
-              <Select value={serviceType} onValueChange={setServiceType}>
+              <Select value={serviceType} onValueChange={handleServiceTypeChange}>
                 <SelectTrigger id="service-select" className="h-8 text-sm field-blue border-[hsl(217_91%_60%)] bg-[hsl(217_91%_60%/0.08)] text-[hsl(217_91%_60%)]">
                   <SelectValue />
                 </SelectTrigger>
