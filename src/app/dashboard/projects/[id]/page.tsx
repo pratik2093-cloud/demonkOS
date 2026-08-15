@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation"
+import { redirect, notFound } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { ProjectDetailMasterClient } from "@/components/projects/ProjectDetailMasterClient"
 
@@ -36,20 +36,8 @@ export default async function ProjectDetailPage({ params }: { params: Params }) 
     supabase.from("client_reviews").select("*").eq("project_id", id).order("created_at", { ascending: false }),
   ])
 
-  // If project not found in database, fallback to mock project
-  const currentProject = project || {
-    id,
-    name: "Moksha Web Platform",
-    service_type: "DIGITAL_PRODUCT",
-    status: "IN_PROGRESS",
-    quoted_price: 485000,
-    created_at: new Date().toISOString(),
-  }
-
-  const currentClient = project?.clients || {
-    id: "client-01",
-    name: "Moksha Health Tech",
-    industry: "Healthcare & Digital Wellness",
+  if (!project) {
+    redirect("/dashboard/projects")
   }
 
   const currentRole = userData?.role ?? "DESIGNER"
@@ -57,8 +45,8 @@ export default async function ProjectDetailPage({ params }: { params: Params }) 
 
   return (
     <ProjectDetailMasterClient
-      project={currentProject}
-      client={currentClient}
+      project={project}
+      client={project.clients}
       stages={stages ?? []}
       tasks={tasks ?? []}
       subtasks={subtasks ?? []}

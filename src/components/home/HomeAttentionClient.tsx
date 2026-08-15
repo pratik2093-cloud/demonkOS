@@ -24,6 +24,7 @@ import {
   UserCheck,
   ShieldAlert,
   ChevronRight,
+  CheckSquare,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -54,7 +55,7 @@ interface TodayTask {
   stageName: string
   estimatedHours: number
   loggedHours: number
-  status: "TODO" | "IN_PROGRESS" | "DONE"
+  status: "TODO" | "IN_PROGRESS" | "DONE" | string
 }
 
 interface Props {
@@ -65,6 +66,9 @@ interface Props {
   totalPipelineValue: number
   unpaidInvoicesCount: number
   unpaidInvoicesTotal: number
+  initialTasks: TodayTask[]
+  unpaidInvoices?: any[]
+  pendingReviews?: any[]
 }
 
 export function HomeAttentionClient({
@@ -75,29 +79,31 @@ export function HomeAttentionClient({
   totalPipelineValue,
   unpaidInvoicesCount,
   unpaidInvoicesTotal,
+  initialTasks,
+  unpaidInvoices = [],
+  pendingReviews = [],
 }: Props) {
   const router = useRouter()
 
   // Live Timer State
-  const [activeTimer, setActiveTimer] = useState<ActiveTaskTimer>({
-    taskId: "t-01",
-    taskName: "Figma Design Tokens QC",
-    projectName: "Moksha Web Platform",
-    projectId: "proj-001",
-    isRunning: true,
-    seconds: 6140, // 1h 42m 20s
-  })
+  const [activeTimer, setActiveTimer] = useState<ActiveTaskTimer | null>(null)
+  const [todayTasks, setTodayTasks] = useState<TodayTask[]>(initialTasks)
+
+  // Sync initialTasks
+  useEffect(() => {
+    setTodayTasks(initialTasks)
+  }, [initialTasks])
 
   // Timer Tick
   useEffect(() => {
     let interval: NodeJS.Timeout
-    if (activeTimer.isRunning) {
+    if (activeTimer?.isRunning) {
       interval = setInterval(() => {
-        setActiveTimer(prev => ({ ...prev, seconds: prev.seconds + 1 }))
+        setActiveTimer(prev => prev ? { ...prev, seconds: prev.seconds + 1 } : null)
       }, 1000)
     }
     return () => clearInterval(interval)
-  }, [activeTimer.isRunning])
+  }, [activeTimer?.isRunning])
 
   const formatTimer = (totalSec: number) => {
     const hrs = Math.floor(totalSec / 3600)
@@ -106,79 +112,34 @@ export function HomeAttentionClient({
     return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
   }
 
-  // Priority Attention Items
-  const attentionItems: NeedsAttentionItem[] = [
-    {
-      id: "att-1",
+  // Generate Dynamic Attention Items from Real DB data
+  const attentionItems: NeedsAttentionItem[] = []
+
+  // 1. Pending Client Reviews
+  pendingReviews.forEach(r => {
+    attentionItems.push({
+      id: `rev-${r.id}`,
       type: "CLIENT_REVIEW",
-      title: "Client Review Pending Sign-Off",
-      subtitle: "Moksha Web Platform · Milestone 2 Prototype Demo",
+      title: `Client Review Sign-Off: ${r.milestone_name || "Deliverable"}`,
+      subtitle: `${r.projects?.name || "Project"} · Awaiting client signature & approval`,
       urgency: "HIGH",
-      actionLabel: "Review & Sign",
-      actionHref: "/dashboard/projects/proj-001",
-    },
-    {
-      id: "att-2",
+      actionLabel: "Review Portal",
+      actionHref: `/dashboard/projects/${r.project_id}`,
+    })
+  })
+
+  // 2. Unpaid / Overdue Invoices
+  unpaidInvoices.slice(0, 3).forEach(inv => {
+    attentionItems.push({
+      id: `inv-${inv.id}`,
       type: "OVERDUE_INVOICE",
-      title: `Invoice Overdue: ₹2,40,000`,
-      subtitle: "Moksha Health Tech · Milestone 1 Deposit (12 days overdue)",
-      urgency: "HIGH",
+      title: `Pending Collection: ${formatINR(Number(inv.total_amount || 0))}`,
+      subtitle: `${inv.projects?.clients?.name || inv.projects?.name || "Client"} · ${inv.milestone_name || inv.invoice_number}`,
+      urgency: inv.status === "OVERDUE" ? "HIGH" : "MEDIUM",
       actionLabel: "Record UTR",
       actionHref: "/dashboard/invoices",
-    },
-    {
-      id: "att-3",
-      type: "OVERDUE_TASK",
-      title: "Draft Angle CAD Analysis Overdue",
-      subtitle: "Apex Hardware CMF · Vikram Sen",
-      urgency: "MEDIUM",
-      actionLabel: "Inspect CAD",
-      actionHref: "/dashboard/projects/proj-002",
-    },
-    {
-      id: "att-4",
-      type: "OVER_CAPACITY",
-      title: "Designer Over-Allocated (44h / 40h)",
-      subtitle: "Ananya Iyer · Week 1 schedule exceeding studio capacity",
-      urgency: "MEDIUM",
-      actionLabel: "Rebalance",
-      actionHref: "/dashboard/team",
-    },
-  ]
-
-  // Today's Workload Tasks
-  const [todayTasks, setTodayTasks] = useState<TodayTask[]>([
-    {
-      id: "t-101",
-      name: "High-Fidelity Dashboard Responsive Screens",
-      projectName: "Moksha Web Platform",
-      projectId: "proj-001",
-      stageName: "UI/UX Prototyping",
-      estimatedHours: 8,
-      loggedHours: 5.5,
-      status: "IN_PROGRESS",
-    },
-    {
-      id: "t-102",
-      name: "Anodized Aluminium Enclosure Tooling CAD",
-      projectName: "Apex Hardware CMF",
-      projectId: "proj-002",
-      stageName: "SolidWorks Modeling",
-      estimatedHours: 6,
-      loggedHours: 2.0,
-      status: "TODO",
-    },
-    {
-      id: "t-103",
-      name: "Brand Monogram Vector Golden Ratio Polish",
-      projectName: "Komorebi Brand Identity",
-      projectId: "proj-003",
-      stageName: "Visual Identity",
-      estimatedHours: 4,
-      loggedHours: 4.0,
-      status: "DONE",
-    },
-  ])
+    })
+  })
 
   const handleStartTaskTimer = (task: TodayTask) => {
     setActiveTimer({
@@ -192,245 +153,228 @@ export function HomeAttentionClient({
   }
 
   const handleToggleActiveTimer = () => {
-    setActiveTimer(prev => ({ ...prev, isRunning: !prev.isRunning }))
+    setActiveTimer(prev => prev ? { ...prev, isRunning: !prev.isRunning } : null)
   }
 
-  const handleStopActiveTimer = () => {
-    setActiveTimer(prev => ({ ...prev, isRunning: false, seconds: 0 }))
+  const handleStopActiveTimer = async () => {
+    if (!activeTimer) return
+    const hoursLogged = Number((activeTimer.seconds / 3600).toFixed(2))
+
+    try {
+      await fetch("/api/timelogs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          taskId: activeTimer.taskId,
+          projectId: activeTimer.projectId,
+          hoursLogged: hoursLogged > 0.05 ? hoursLogged : 0.1,
+          description: `Logged from Attention Center: ${activeTimer.taskName}`,
+        }),
+      })
+    } catch (_) {}
+
+    setActiveTimer(null)
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* ── 1. CURRENTLY WORKING LIVE TIMER BANNER ── */}
-      {activeTimer.seconds > 0 && (
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 via-slate-900 to-slate-900 border border-amber-500/30 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      {/* ── TOP KPI STRIP ── */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+          <span className="text-[10px] font-mono uppercase text-muted-foreground font-bold">Total Studio Pipeline</span>
+          <p className="text-xl font-black font-mono text-primary">{formatINR(totalPipelineValue)}</p>
+        </div>
+        <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+          <span className="text-[10px] font-mono uppercase text-muted-foreground font-bold">Active Deliverables</span>
+          <p className="text-xl font-black font-mono text-foreground">{activeProjects.length} Projects</p>
+        </div>
+        <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+          <span className="text-[10px] font-mono uppercase text-muted-foreground font-bold">Pending Collections</span>
+          <p className="text-xl font-black font-mono text-amber-400">{formatINR(unpaidInvoicesTotal)}</p>
+        </div>
+        <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+          <span className="text-[10px] font-mono uppercase text-muted-foreground font-bold">Unpaid Invoices</span>
+          <p className="text-xl font-black font-mono text-foreground">{unpaidInvoicesCount} Pending</p>
+        </div>
+      </div>
+
+      {/* ── ACTIVE TIMER BAR (IF RUNNING) ── */}
+      {activeTimer && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-slate-900 to-slate-900 border border-amber-500/40 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/20 border border-primary/40 flex items-center justify-center text-primary shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
               <Clock className={cn("h-5 w-5", activeTimer.isRunning && "animate-spin-slow")} />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping"></span> Currently Working
-                </span>
-                <span className="text-xs text-muted-foreground">• {activeTimer.projectName}</span>
-              </div>
-              <h3 className="text-sm font-bold text-foreground">{activeTimer.taskName}</h3>
+              <span className="text-[10px] font-mono font-bold uppercase text-amber-400">Active Live Timer:</span>
+              <p className="text-xs font-bold text-foreground">
+                {activeTimer.taskName}{" "}
+                <span className="text-muted-foreground font-normal">({activeTimer.projectName})</span>
+              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3 self-end sm:self-auto">
-            <span className="text-xl font-mono font-black text-primary tracking-wider">
-              {formatTimer(activeTimer.seconds)}
-            </span>
+            <span className="text-xl font-mono font-black text-primary">{formatTimer(activeTimer.seconds)}</span>
             <div className="flex items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleToggleActiveTimer}
-                className="h-8 px-2.5 text-xs font-semibold"
-              >
-                {activeTimer.isRunning ? (
-                  <>
-                    <Pause className="h-3.5 w-3.5 mr-1 text-amber-400" /> Pause
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-3.5 w-3.5 mr-1 text-emerald-400" /> Resume
-                  </>
-                )}
+              <Button size="sm" variant="outline" onClick={handleToggleActiveTimer} className="h-8 text-xs px-3 font-semibold bg-slate-900 border-slate-700">
+                {activeTimer.isRunning ? <Pause className="h-3.5 w-3.5 mr-1 text-amber-400" /> : <Play className="h-3.5 w-3.5 mr-1 text-emerald-400" />}
+                {activeTimer.isRunning ? "Pause" : "Resume"}
               </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                onClick={handleStopActiveTimer}
-                className="h-8 px-2.5 text-xs font-semibold"
-              >
-                <Square className="h-3.5 w-3.5 mr-1 fill-white" /> Stop
+              <Button size="sm" variant="destructive" onClick={handleStopActiveTimer} className="h-8 text-xs px-3 font-semibold">
+                <Square className="h-3.5 w-3.5 mr-1 fill-white" /> Stop &amp; Save
               </Button>
-              <Link href={`/dashboard/projects/${activeTimer.projectId}`}>
-                <Button size="sm" variant="ghost" className="h-8 text-xs text-muted-foreground hover:text-foreground">
-                  Go to Project →
-                </Button>
-              </Link>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── 2. NEEDS ATTENTION (OPERATIONAL RADAR) ── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-destructive" /> Needs Immediate Attention ({attentionItems.length})
-          </h2>
-          <span className="text-xs text-muted-foreground font-mono">Urgent Action Required</span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {attentionItems.map(item => (
-            <div
-              key={item.id}
-              className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition-all flex items-center justify-between gap-3 shadow-md group"
-            >
-              <div className="space-y-1 truncate">
-                <div className="flex items-center gap-2">
-                  <Badge
-                    variant={item.urgency === "HIGH" ? "destructive" : "secondary"}
-                    className="text-[9px] px-1.5 py-0 h-4 font-bold"
-                  >
-                    {item.urgency}
-                  </Badge>
-                  <span className="text-xs font-bold text-foreground truncate">{item.title}</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground truncate">{item.subtitle}</p>
+      {/* ── TWO-COLUMN ATTENTION GRID ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Left Column: Real Actionable Attention Items */}
+        <Card className="border-slate-800 bg-slate-900/80 shadow-md">
+          <CardHeader className="py-3.5 px-4 border-b border-slate-800 bg-slate-950/60 flex flex-row items-center justify-between space-y-0 rounded-t-xl">
+            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-400" /> Items Requiring Immediate Action
+            </CardTitle>
+            <Badge variant="outline" className="text-[10px] font-mono border-slate-700">
+              {attentionItems.length} alerts
+            </Badge>
+          </CardHeader>
+          <CardContent className="p-0 divide-y divide-slate-800/60">
+            {attentionItems.length === 0 ? (
+              <div className="p-8 text-center text-xs text-muted-foreground space-y-1.5">
+                <CheckCircle2 className="h-8 w-8 text-emerald-400/60 mx-auto" />
+                <p className="font-bold text-foreground text-sm">All Clear! No Operational Alerts</p>
+                <p className="text-[11px]">All milestone reviews and invoices are currently on schedule.</p>
               </div>
+            ) : (
+              attentionItems.map(item => (
+                <div key={item.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-850 transition-colors">
+                  <div className="space-y-1 truncate flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-xs text-foreground truncate">{item.title}</span>
+                      <Badge
+                        className={cn(
+                          "text-[9px] font-bold px-1.5 py-0",
+                          item.urgency === "HIGH" ? "bg-red-500/20 text-red-400 border-red-500/30" : "bg-amber-500/20 text-amber-400 border-amber-500/30"
+                        )}
+                      >
+                        {item.urgency}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground truncate">{item.subtitle}</p>
+                  </div>
+                  <Link href={item.actionHref}>
+                    <Button size="sm" variant="outline" className="h-7 text-xs px-2.5 font-semibold border-slate-700 hover:text-primary">
+                      {item.actionLabel} <ArrowRight className="h-3 w-3 ml-1" />
+                    </Button>
+                  </Link>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
 
-              <Link href={item.actionHref}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs font-semibold shrink-0 group-hover:border-primary group-hover:text-primary transition-colors"
-                >
-                  {item.actionLabel}
-                  <ChevronRight className="h-3 w-3 ml-1" />
-                </Button>
-              </Link>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── 3. TODAY'S WORKLOAD & ACTIVE SPRINT ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Assigned Tasks & 1-Click Timer */}
-        <div className="lg:col-span-2 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" /> Today&apos;s Workload ({todayTasks.length})
-            </h2>
-            <Link href="/dashboard/work" className="text-xs text-primary hover:underline flex items-center gap-1 font-semibold">
+        {/* Right Column: Today's Active Tasks */}
+        <Card className="border-slate-800 bg-slate-900/80 shadow-md">
+          <CardHeader className="py-3.5 px-4 border-b border-slate-800 bg-slate-950/60 flex flex-row items-center justify-between space-y-0 rounded-t-xl">
+            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+              <CheckSquare className="h-4 w-4 text-primary" /> Active Tasks
+            </CardTitle>
+            <Link href="/dashboard/work" className="text-xs text-primary hover:underline font-semibold flex items-center gap-1">
               Open Work Workspace <ArrowRight className="h-3 w-3" />
             </Link>
-          </div>
-
-          <Card className="border-slate-800 bg-slate-900/80 shadow-lg">
-            <CardContent className="p-0">
-              <div className="divide-y divide-slate-800/60">
-                {todayTasks.map(task => {
-                  const isCurrentRunning = activeTimer.taskId === task.id && activeTimer.isRunning
-                  const isDone = task.status === "DONE"
-
-                  return (
-                    <div
-                      key={task.id}
-                      className={cn(
-                        "p-3.5 flex items-center justify-between gap-3 text-xs transition-colors",
-                        isCurrentRunning ? "bg-amber-500/5" : "hover:bg-slate-800/30"
-                      )}
-                    >
-                      <div className="space-y-1 truncate">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={cn(
-                              "font-bold truncate",
-                              isDone ? "line-through text-muted-foreground" : "text-foreground"
-                            )}
-                          >
-                            {task.name}
-                          </span>
-                          <Badge variant="outline" className="text-[10px] font-mono shrink-0">
-                            {task.stageName}
-                          </Badge>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground truncate">
-                          {task.projectName} • {task.loggedHours}h / {task.estimatedHours}h logged
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {isDone ? (
-                          <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px]">
-                            Completed
-                          </Badge>
-                        ) : isCurrentRunning ? (
-                          <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 font-mono text-[10px] animate-pulse">
-                            Timing Active
-                          </Badge>
-                        ) : (
-                          <Button
-                            size="sm"
-                            onClick={() => handleStartTaskTimer(task)}
-                            className="h-7 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm flex items-center gap-1"
-                          >
-                            <Play className="h-3 w-3 fill-current" /> Start
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
+          </CardHeader>
+          <CardContent className="p-0 divide-y divide-slate-800/60">
+            {todayTasks.length === 0 ? (
+              <div className="p-8 text-center text-xs text-muted-foreground space-y-1.5">
+                <CheckSquare className="h-8 w-8 text-primary/40 mx-auto" />
+                <p className="font-bold text-foreground text-sm">No Active Tasks</p>
+                <p className="text-[11px]">Spawn a project from deals or create tasks in the Work tab.</p>
+                <Link href="/dashboard/work">
+                  <Button size="sm" variant="outline" className="text-xs mt-2">
+                    + Add New Task
+                  </Button>
+                </Link>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right 1 Col: Role-Specific Summary Panel */}
-        <div className="space-y-3">
-          <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-primary" /> Studio Overview
-          </h2>
-
-          <div className="space-y-3">
-            {/* Quick Metrics */}
-            <Card className="border-slate-800 bg-slate-900/80 shadow-md">
-              <CardContent className="p-4 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Active Projects</span>
-                  <span className="font-mono font-bold text-foreground">{activeProjects?.length ?? 4}</span>
+            ) : (
+              todayTasks.map(t => (
+                <div key={t.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-850 transition-colors">
+                  <div className="space-y-1 truncate flex-1">
+                    <span className="font-bold text-xs text-foreground block truncate">{t.name}</span>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      <span className="text-primary font-mono">{t.projectName}</span> • {t.stageName} • {t.estimatedHours}h est
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleStartTaskTimer(t)}
+                      className="h-7 text-xs px-2 text-primary hover:bg-slate-800"
+                    >
+                      <Play className="h-3 w-3 mr-1 text-emerald-400" /> Start
+                    </Button>
+                    <Link href={`/dashboard/projects/${t.projectId}`}>
+                      <Button size="sm" variant="outline" className="h-7 text-xs px-2 border-slate-700 hover:text-primary">
+                        Workspace
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Pipeline Value</span>
-                  <span className="font-mono font-bold text-primary">{formatINR(totalPipelineValue || 1420000)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Unpaid Invoices</span>
-                  <span className="font-mono font-bold text-destructive">
-                    {unpaidInvoicesCount || 2} ({formatINR(unpaidInvoicesTotal || 480000)})
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Quick Links */}
-            <Card className="border-slate-800 bg-slate-900/60 shadow-md">
-              <CardContent className="p-3 space-y-1 text-xs">
-                <Link
-                  href="/dashboard/projects/new"
-                  className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-muted-foreground hover:bg-slate-800 hover:text-foreground transition-colors"
-                >
-                  <span className="font-medium">Create New Project</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-primary" />
-                </Link>
-                <Link
-                  href="/dashboard/deals"
-                  className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-muted-foreground hover:bg-slate-800 hover:text-foreground transition-colors"
-                >
-                  <span className="font-medium">BD &amp; Deal Flow CMS</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-primary" />
-                </Link>
-                <Link
-                  href="/dashboard/templates"
-                  className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-muted-foreground hover:bg-slate-800 hover:text-foreground transition-colors"
-                >
-                  <span className="font-medium">Studio Knowledge Vault</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-primary" />
-                </Link>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
       </div>
+
+      {/* ── ACTIVE PROJECTS AT A GLANCE ── */}
+      <Card className="border-slate-800 bg-slate-900/80 shadow-md">
+        <CardHeader className="py-3.5 px-4 border-b border-slate-800 bg-slate-950/60 flex flex-row items-center justify-between space-y-0 rounded-t-xl">
+          <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+            <FolderKanban className="h-4 w-4 text-primary" /> Active Studio Projects
+          </CardTitle>
+          <Link href="/dashboard/projects" className="text-xs text-primary hover:underline font-semibold flex items-center gap-1">
+            View All Projects ({activeProjects.length}) <ArrowRight className="h-3 w-3" />
+          </Link>
+        </CardHeader>
+        <CardContent className="p-0 divide-y divide-slate-800/60">
+          {activeProjects.length === 0 ? (
+            <div className="p-8 text-center text-xs text-muted-foreground space-y-1.5">
+              <FolderKanban className="h-8 w-8 text-primary/40 mx-auto" />
+              <p className="font-bold text-foreground text-sm">No Active Projects</p>
+              <p className="text-[11px]">Create a new project from Deals or the Projects directory.</p>
+            </div>
+          ) : (
+            activeProjects.map(p => (
+              <div key={p.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-850 transition-colors">
+                <div className="space-y-1 truncate flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Link href={`/dashboard/projects/${p.id}`} className="font-bold text-xs text-foreground hover:text-primary transition-colors truncate">
+                      {p.name}
+                    </Link>
+                    <Badge variant="outline" className="text-[9px] font-mono border-slate-700">
+                      {p.service_type || "PROJECT"}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    Client: <span className="text-slate-300 font-medium">{p.clients?.name || "Direct Studio Client"}</span> • Status: <span className="text-emerald-400 font-medium">{p.status}</span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="text-xs font-mono font-bold text-primary">{formatINR(Number(p.quoted_price || 0))}</span>
+                  <Link href={`/dashboard/projects/${p.id}`}>
+                    <Button size="sm" variant="outline" className="h-7 text-xs px-2.5 border-slate-700 hover:text-primary">
+                      Open <ArrowRight className="h-3 w-3 ml-1" />
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

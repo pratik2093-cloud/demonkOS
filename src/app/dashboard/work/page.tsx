@@ -32,11 +32,7 @@ export default async function WorkPage() {
   const role = userData?.role ?? "DESIGNER"
   const currentUserId = userData?.id ?? user.id
 
-  const projectsList = dbProjects && dbProjects.length > 0 ? dbProjects : [
-    { id: "proj-001", name: "Moksha Web Platform", status: "DESIGN", service_type: "DIGITAL_PRODUCT" },
-    { id: "proj-002", name: "Apex Hardware CMF", status: "CONCEPT", service_type: "INDUSTRIAL_DESIGN" },
-    { id: "proj-003", name: "Komorebi Brand Identity", status: "DISCOVERY", service_type: "BRANDING" },
-  ]
+  const projectsList = dbProjects ?? []
 
   let formattedTasks: WorkTask[] = []
 
@@ -57,8 +53,9 @@ export default async function WorkPage() {
       return {
         id: t.id,
         name: t.name,
+        description: t.description,
         projectName,
-        projectId: t.project_id || matchedProj?.id || "proj-001",
+        projectId: t.project_id || matchedProj?.id || "",
         stageName,
         stageId: t.stage_id || undefined,
         estimatedHours: Number(t.estimated_hours || 4),
@@ -82,71 +79,6 @@ export default async function WorkPage() {
         }),
       }
     })
-  } else {
-    // Curated studio master tasks if empty
-    formattedTasks = [
-      {
-        id: "t-101",
-        name: "0.1 Client Technical Discovery & Stakeholder Alignment",
-        projectName: "Moksha Web Platform",
-        projectId: "proj-001",
-        stageName: "0. Business Development & Scoping (Pre-Project)",
-        estimatedHours: 8,
-        loggedHours: 6.0,
-        status: "DONE",
-        priority: "HIGH",
-        assignedTo: userName,
-        isPreTask: true,
-        subtasks: [
-          { id: "sub-0", name: "Schedule Zoom with Principal Engineer", isDone: true },
-          { id: "sub-01", name: "Synthesize Notion Brief Document", isDone: true },
-        ],
-      },
-      {
-        id: "t-102",
-        name: "High-Fidelity Dashboard Responsive Screens & Tokens",
-        projectName: "Moksha Web Platform",
-        projectId: "proj-001",
-        stageName: "4. High-Fidelity UI Screens & Component Library",
-        estimatedHours: 12,
-        loggedHours: 5.5,
-        status: "IN_PROGRESS",
-        priority: "URGENT",
-        assignedTo: userName,
-        subtasks: [
-          { id: "sub-1", name: "Desktop 1440px Auto-Layout Specs", isDone: true, microtasks: [{ id: "m-1", name: "Dark theme glassmorphic contrast check", isDone: true }] },
-          { id: "sub-2", name: "Mobile 390px Breakpoint Responsive Grid", isDone: false, microtasks: [{ id: "m-2", name: "Bottom navigation safe-area check", isDone: false }] },
-        ],
-      },
-      {
-        id: "t-103",
-        name: "Anodized Aluminium Enclosure Tooling CAD & Tolerances",
-        projectName: "Apex Hardware CMF",
-        projectId: "proj-002",
-        stageName: "3. 3D CAD Modeling & Enclosure Engineering",
-        estimatedHours: 16,
-        loggedHours: 4.0,
-        status: "TODO",
-        priority: "HIGH",
-        assignedTo: "Vikram Sen",
-        subtasks: [
-          { id: "sub-3", name: "Internal rib thickness & draft angle check", isDone: false },
-          { id: "sub-4", name: "STEP / IGES Production Tooling Export", isDone: false },
-        ],
-      },
-      {
-        id: "t-104",
-        name: "Brand Monogram Vector Golden Ratio Polish",
-        projectName: "Komorebi Brand Identity",
-        projectId: "proj-003",
-        stageName: "2. Visual Identity & Logo System",
-        estimatedHours: 8,
-        loggedHours: 8.0,
-        status: "DONE",
-        priority: "NORMAL",
-        assignedTo: "Pratik Jagtap",
-      },
-    ]
   }
 
   return (

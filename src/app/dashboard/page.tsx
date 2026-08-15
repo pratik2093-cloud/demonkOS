@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server"
 import { AttendanceWidget } from "@/components/attendance/AttendanceWidget"
 import { HomeAttentionClient } from "@/components/home/HomeAttentionClient"
 
+export const dynamic = "force-dynamic"
+export const revalidate = 0
+
 export default async function DashboardPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -13,14 +16,18 @@ export default async function DashboardPage() {
     { data: totals },
     { data: activeProjects },
     { data: unpaidInvoices },
+    { data: activeTasks },
+    { data: pendingReviews },
   ] = await Promise.all([
     supabase.from("users").select("id, name, role").eq("supabase_id", user.id).maybeSingle(),
     supabase.from("projects").select("quoted_price"),
     supabase.from("projects")
       .select("id, name, status, health, service_type, quoted_price, clients(name)")
       .order("updated_at", { ascending: false })
-      .limit(5),
-    supabase.from("invoices").select("total_amount, status").in("status", ["SENT", "OVERDUE", "NOT_INVOICED"]),
+      .limit(6),
+    supabase.from("invoices").select("id, invoice_number, milestone_name, total_amount, status, due_date, project_id, projects(id, name, clients(name))").in("status", ["SENT", "OVERDUE", "NOT_INVOICED"]),
+    supabase.from("tasks").select("id, name, status, estimated_hours, actual_hours, project_id, stage_id, projects(id, name), project_stages(stage_name)").in("status", ["TODO", "IN_PROGRESS", "IN_REVIEW"]).order("created_at", { ascending: false }).limit(6),
+    supabase.from("client_reviews").select("id, milestone_name, status, project_id, projects(id, name)").eq("status", "PENDING").limit(5),
   ])
 
   const totalPipelineValue = (totals ?? []).reduce(
@@ -35,6 +42,17 @@ export default async function DashboardPage() {
   const currentUserId = userData?.id ?? user.id
   const userName = userData?.name ?? user.email?.split("@")[0] ?? "Studio Member"
   const role = userData?.role ?? "DESIGNER"
+
+  const formattedTodayTasks = (activeTasks ?? []).map((t: any) => ({
+    id: t.id,
+    name: t.name,
+    projectName: t.projects?.name || "Studio Project",
+    projectId: t.project_id || "",
+    stageName: t.project_stages?.stage_name || "General Execution",
+    estimatedHours: Number(t.estimated_hours || 4),
+    loggedHours: Number(t.actual_hours || 0),
+    status: t.status || "TODO",
+  }))
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -62,6 +80,9 @@ export default async function DashboardPage() {
         totalPipelineValue={totalPipelineValue}
         unpaidInvoicesCount={unpaidInvoicesCount}
         unpaidInvoicesTotal={unpaidInvoicesTotal}
+        initialTasks={formattedTodayTasks}
+        unpaidInvoices={unpaidInvoices ?? []}
+        pendingReviews={pendingReviews ?? []}
       />
     </div>
   )
