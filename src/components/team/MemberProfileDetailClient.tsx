@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,32 +11,32 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   TeamMemberDetailedProfile,
-  MemberSkillRating,
-  DEFAULT_SKILL_TAXONOMY,
+  MemberCompetencyItem,
+  ALL_DESIGN_CAPABILITIES,
+  OWNERSHIP_LEVELS,
+  DesignPillar,
+  OwnershipLevel,
 } from "@/lib/resources_store"
-import { formatINR } from "@/lib/pricing"
 import {
   Sparkles,
-  Star,
+  Save,
+  Check,
   Plus,
   Trash2,
   Calendar,
-  Layers,
   Clock,
-  Briefcase,
   User,
-  Phone,
-  Mail,
-  MapPin,
-  Save,
-  CheckCircle2,
+  Shield,
+  Layers,
   ArrowLeft,
   Loader2,
-  Shield,
-  Check,
-  X,
-  ExternalLink,
+  Cpu,
+  Compass,
+  Palette,
+  Award,
+  ChevronRight,
 } from "lucide-react"
+import { formatINR } from "@/lib/pricing"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -53,15 +53,22 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
 
   // Add skill modal
   const [isAddSkillOpen, setIsAddSkillOpen] = useState(false)
-  const [newSkillCategory, setNewSkillCategory] = useState<MemberSkillRating["category"]>("DIGITAL_UIUX")
-  const [newSkillName, setNewSkillName] = useState("")
-  const [newSkillRating, setNewSkillRating] = useState(4)
+  const [selectedCapabilityName, setSelectedCapabilityName] = useState<string>("UX Research & Strategy")
+  const [newSkillLevel, setNewSkillLevel] = useState<OwnershipLevel>(3)
 
   const canEdit = ["DIRECTOR", "PM"].includes(currentRole)
 
-  const handleUpdateRating = (skillId: string, newRating: number) => {
+  const handleUpdateLevel = (skillId: string, newLevel: OwnershipLevel) => {
+    const levelSpec = OWNERSHIP_LEVELS.find(l => l.level === newLevel)!
     const updatedSkills = profile.skills.map(s =>
-      s.skillId === skillId ? { ...s, rating: newRating } : s
+      s.skillId === skillId
+        ? {
+            ...s,
+            level: newLevel,
+            levelTag: levelSpec.tag,
+            levelName: levelSpec.name,
+          }
+        : s
     )
     setProfile({ ...profile, skills: updatedSkills })
   }
@@ -72,21 +79,24 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
   }
 
   const handleAddSkillSubmit = () => {
-    if (!newSkillName.trim()) return
-    const newSkill: MemberSkillRating = {
-      skillId: `sk-${Date.now()}`,
-      skillName: newSkillName.trim(),
-      category: newSkillCategory,
-      rating: newSkillRating,
+    const capSpec = ALL_DESIGN_CAPABILITIES.find(c => c.name === selectedCapabilityName)
+    const levelSpec = OWNERSHIP_LEVELS.find(l => l.level === newSkillLevel)!
+
+    const newSkill: MemberCompetencyItem = {
+      skillId: capSpec?.id || `sk-${Date.now()}`,
+      skillName: selectedCapabilityName,
+      pillar: capSpec?.pillar || "DIGITAL_DESIGN",
+      level: newSkillLevel,
+      levelTag: levelSpec.tag,
+      levelName: levelSpec.name,
       verifiedProjectsCount: 1,
     }
+
     setProfile({
       ...profile,
-      skills: [...profile.skills, newSkill],
+      skills: [...profile.skills.filter(s => s.skillName !== selectedCapabilityName), newSkill],
     })
     setIsAddSkillOpen(false)
-    setNewSkillName("")
-    setNewSkillRating(4)
   }
 
   const handleSaveChanges = async () => {
@@ -109,20 +119,10 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
     }
   }
 
-  // Group skills by category
-  const skillsByCategory = {
-    DIGITAL_UIUX: profile.skills.filter(s => s.category === "DIGITAL_UIUX"),
-    BRAND_IDENTITY: profile.skills.filter(s => s.category === "BRAND_IDENTITY"),
-    INDUSTRIAL_CAD: profile.skills.filter(s => s.category === "INDUSTRIAL_CAD"),
-    DEV_TECH: profile.skills.filter(s => s.category === "DEV_TECH"),
-  }
-
-  const categoryLabels: Record<string, string> = {
-    DIGITAL_UIUX: "Digital Product & UI/UX",
-    BRAND_IDENTITY: "Brand Identity & Visual Positioning",
-    INDUSTRIAL_CAD: "Industrial Design & Hardware CAD",
-    DEV_TECH: "Creative Technology & Engineering",
-  }
+  // Group competencies by design pillar
+  const digitalSkills = profile.skills.filter(s => s.pillar === "DIGITAL_DESIGN")
+  const brandSkills = profile.skills.filter(s => s.pillar === "BRAND_DESIGN")
+  const productSkills = profile.skills.filter(s => s.pillar === "PRODUCT_DESIGN")
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -138,7 +138,7 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
         <div className="flex items-center gap-2">
           {savedNotice && (
             <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-              <Check className="h-4 w-4" /> Profile Updated Successfully!
+              <Check className="h-4 w-4" /> Profile &amp; Capability Architecture Saved!
             </span>
           )}
           {canEdit && (
@@ -157,9 +157,9 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
 
       {/* HERO PROFILE CARD */}
       <Card className="border-slate-800 bg-slate-900/90 shadow-xl overflow-hidden">
-        <div className="h-20 bg-gradient-to-r from-amber-500/20 via-primary/10 to-slate-900 border-b border-slate-800" />
+        <div className="h-24 bg-gradient-to-r from-amber-500/20 via-primary/10 to-slate-900 border-b border-slate-800" />
         <CardContent className="p-6 pt-0 relative">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 -mt-10 mb-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 -mt-12 mb-4">
             <div className="flex items-end gap-4">
               <div className="w-20 h-20 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-2xl shadow-xl border-4 border-slate-900 shrink-0">
                 {profile.name.slice(0, 2).toUpperCase()}
@@ -187,13 +187,44 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
                 <span className="text-xs font-mono font-bold text-primary">{formatINR(profile.hourlyRateINR)}/hr</span>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-right">
-                <span className="text-[10px] text-muted-foreground block">Base Capacity</span>
+                <span className="text-[10px] text-muted-foreground block">Weekly Capacity</span>
                 <span className="text-xs font-mono font-bold text-emerald-400">{profile.weeklyCapacityHours}h / week</span>
               </div>
             </div>
           </div>
 
-          <p className="text-xs text-slate-300 leading-relaxed max-w-3xl mt-2">
+          {/* Capability Architecture Focus Badges */}
+          <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+            <div>
+              <span className="text-[10px] text-muted-foreground uppercase font-mono tracking-wider block">Primary Capability</span>
+              <span className="text-xs font-bold text-purple-400 flex items-center gap-1 mt-0.5">
+                <Compass className="h-3.5 w-3.5" /> {profile.primaryCapability || "Digital Design"}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-muted-foreground uppercase font-mono tracking-wider block">Secondary Capability</span>
+              <span className="text-xs font-bold text-amber-400 flex items-center gap-1 mt-0.5">
+                <Palette className="h-3.5 w-3.5" /> {profile.secondaryCapability || "Brand Design"}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-muted-foreground uppercase font-mono tracking-wider block">Specialisation</span>
+              <span className="text-xs font-bold text-foreground mt-0.5 block truncate">
+                {profile.specialisation || "Interaction Design & Tokens"}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-muted-foreground uppercase font-mono tracking-wider block">M.O.N.K. Strength</span>
+              <span className="text-xs font-bold text-primary flex items-center gap-1 mt-0.5">
+                <Layers className="h-3.5 w-3.5" /> {profile.monkStrength || "Nonconformist Design"}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-300 leading-relaxed max-w-3xl mt-3">
             {profile.bio || "No biography provided."}
           </p>
         </CardContent>
@@ -204,7 +235,7 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
         <div className="p-1.5 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-md flex items-center justify-start overflow-x-auto hide-scrollbar">
           <TabsList className="bg-transparent gap-1">
             <TabsTrigger value="skills" className="flex items-center gap-1.5 text-xs px-3 py-2">
-              <Sparkles className="h-4 w-4 text-primary" /> Skill Matrix ({profile.skills.length})
+              <Sparkles className="h-4 w-4 text-primary" /> Capability Matrix ({profile.skills.length})
             </TabsTrigger>
             <TabsTrigger value="allocations" className="flex items-center gap-1.5 text-xs px-3 py-2">
               <Calendar className="h-4 w-4 text-emerald-400" /> 4-Week Allocations
@@ -218,15 +249,15 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
           </TabsList>
         </div>
 
-        {/* TAB 1: EDITABLE SKILL MATRIX */}
+        {/* TAB 1: CAPABILITY MATRIX WITH L1-L5 OWNERSHIP LEVELS */}
         <TabsContent value="skills" className="space-y-6 animate-fade-in mt-0">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-primary" /> Competency Ratings (1-5 Stars)
+                <Award className="h-4 w-4 text-emerald-400" /> L1–L5 Ownership Competency Model
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Click any star rating to adjust proficiency level in real time.
+                Evaluates project ownership capability (L1 Support → L2 Execute → L3 Own → L4 Lead → L5 Define).
               </p>
             </div>
             {canEdit && (
@@ -235,131 +266,240 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
                 onClick={() => setIsAddSkillOpen(true)}
                 className="h-8 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 shadow-sm"
               >
-                <Plus className="h-3.5 w-3.5" /> Add Skill
+                <Plus className="h-3.5 w-3.5" /> Add Studio Capability
               </Button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(Object.keys(skillsByCategory) as Array<keyof typeof skillsByCategory>).map(catKey => {
-              const catSkills = skillsByCategory[catKey]
-              if (catSkills.length === 0) return null
-
-              return (
-                <Card key={catKey} className="border-slate-800 bg-slate-900/70 shadow-lg">
-                  <CardHeader className="pb-2 border-b border-slate-800">
-                    <CardTitle className="text-xs font-bold text-primary flex items-center justify-between">
-                      <span>{categoryLabels[catKey]}</span>
-                      <Badge variant="outline" className="text-[10px] font-mono">
-                        {catSkills.length} skills
-                      </Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-3 space-y-3">
-                    {catSkills.map(skill => (
-                      <div
-                        key={skill.skillId}
-                        className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="space-y-1">
-                          <span className="font-bold text-foreground">{skill.skillName}</span>
-                          <span className="text-[10px] text-muted-foreground block">
-                            Verified on {skill.verifiedProjectsCount} studio projects
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          {/* 1-5 Star Interactive Selector */}
-                          <div className="flex items-center gap-0.5">
-                            {[1, 2, 3, 4, 5].map(star => (
-                              <button
-                                key={star}
-                                type="button"
-                                disabled={!canEdit}
-                                onClick={() => handleUpdateRating(skill.skillId, star)}
-                                className={cn(
-                                  "p-1 rounded transition-transform hover:scale-110",
-                                  star <= skill.rating ? "text-amber-400 fill-amber-400" : "text-slate-700"
-                                )}
-                              >
-                                <Star
-                                  className={cn(
-                                    "h-3.5 w-3.5",
-                                    star <= skill.rating && "fill-amber-400"
-                                  )}
-                                />
-                              </button>
-                            ))}
-                          </div>
-
-                          {canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveSkill(skill.skillId)}
-                              className="p-1 rounded hover:bg-destructive/20 text-muted-foreground hover:text-destructive"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
+          {/* DIGITAL DESIGN PILLAR */}
+          {digitalSkills.length > 0 && (
+            <Card className="border-slate-800 bg-slate-900/70 shadow-lg">
+              <CardHeader className="pb-2 border-b border-slate-800">
+                <CardTitle className="text-xs font-bold text-purple-400 flex items-center gap-1.5">
+                  <Compass className="h-4 w-4" /> Digital Design Capabilities ({digitalSkills.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 divide-y divide-slate-800/60">
+                {digitalSkills.map(skill => (
+                  <div key={skill.skillId} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 first:pt-0 last:pb-0">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-foreground">{skill.skillName}</span>
+                        <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] font-mono">
+                          {skill.levelTag || `L${skill.level}`} — {skill.levelName || "Own"}
+                        </Badge>
                       </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {OWNERSHIP_LEVELS.find(l => l.level === skill.level)?.description}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {/* L1 to L5 Level Selector */}
+                      <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                        {OWNERSHIP_LEVELS.map(lvl => (
+                          <button
+                            key={lvl.level}
+                            type="button"
+                            disabled={!canEdit}
+                            onClick={() => handleUpdateLevel(skill.skillId, lvl.level)}
+                            className={cn(
+                              "px-2 py-1 text-[10px] font-mono font-bold rounded transition-all",
+                              skill.level === lvl.level
+                                ? "bg-emerald-500 text-slate-950 shadow-sm"
+                                : "text-muted-foreground hover:text-foreground hover:bg-slate-900"
+                            )}
+                          >
+                            {lvl.tag}
+                          </button>
+                        ))}
+                      </div>
+
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSkill(skill.skillId)}
+                          className="p-1.5 text-muted-foreground hover:text-destructive rounded-lg hover:bg-slate-950 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* BRAND DESIGN PILLAR */}
+          {brandSkills.length > 0 && (
+            <Card className="border-slate-800 bg-slate-900/70 shadow-lg">
+              <CardHeader className="pb-2 border-b border-slate-800">
+                <CardTitle className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                  <Palette className="h-4 w-4" /> Brand Design Capabilities ({brandSkills.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 divide-y divide-slate-800/60">
+                {brandSkills.map(skill => (
+                  <div key={skill.skillId} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 first:pt-0 last:pb-0">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-foreground">{skill.skillName}</span>
+                        <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] font-mono">
+                          {skill.levelTag || `L${skill.level}`} — {skill.levelName || "Own"}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {OWNERSHIP_LEVELS.find(l => l.level === skill.level)?.description}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                        {OWNERSHIP_LEVELS.map(lvl => (
+                          <button
+                            key={lvl.level}
+                            type="button"
+                            disabled={!canEdit}
+                            onClick={() => handleUpdateLevel(skill.skillId, lvl.level)}
+                            className={cn(
+                              "px-2 py-1 text-[10px] font-mono font-bold rounded transition-all",
+                              skill.level === lvl.level
+                                ? "bg-emerald-500 text-slate-950 shadow-sm"
+                                : "text-muted-foreground hover:text-foreground hover:bg-slate-900"
+                            )}
+                          >
+                            {lvl.tag}
+                          </button>
+                        ))}
+                      </div>
+
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSkill(skill.skillId)}
+                          className="p-1.5 text-muted-foreground hover:text-destructive rounded-lg hover:bg-slate-950 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* PRODUCT DESIGN PILLAR */}
+          {productSkills.length > 0 && (
+            <Card className="border-slate-800 bg-slate-900/70 shadow-lg">
+              <CardHeader className="pb-2 border-b border-slate-800">
+                <CardTitle className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
+                  <Cpu className="h-4 w-4" /> Product Design Capabilities ({productSkills.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 divide-y divide-slate-800/60">
+                {productSkills.map(skill => (
+                  <div key={skill.skillId} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 first:pt-0 last:pb-0">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-foreground">{skill.skillName}</span>
+                        <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] font-mono">
+                          {skill.levelTag || `L${skill.level}`} — {skill.levelName || "Own"}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {OWNERSHIP_LEVELS.find(l => l.level === skill.level)?.description}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                        {OWNERSHIP_LEVELS.map(lvl => (
+                          <button
+                            key={lvl.level}
+                            type="button"
+                            disabled={!canEdit}
+                            onClick={() => handleUpdateLevel(skill.skillId, lvl.level)}
+                            className={cn(
+                              "px-2 py-1 text-[10px] font-mono font-bold rounded transition-all",
+                              skill.level === lvl.level
+                                ? "bg-emerald-500 text-slate-950 shadow-sm"
+                                : "text-muted-foreground hover:text-foreground hover:bg-slate-900"
+                            )}
+                          >
+                            {lvl.tag}
+                          </button>
+                        ))}
+                      </div>
+
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSkill(skill.skillId)}
+                          className="p-1.5 text-muted-foreground hover:text-destructive rounded-lg hover:bg-slate-950 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         {/* TAB 2: 4-WEEK ALLOCATIONS */}
         <TabsContent value="allocations" className="space-y-4 animate-fade-in mt-0">
           <Card className="border-slate-800 bg-slate-900/80 shadow-lg">
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 border-b border-slate-800">
               <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                <Calendar className="h-4 w-4 text-emerald-400" /> 4-Week Project Bandwidth Schedule
+                <Calendar className="h-4 w-4 text-emerald-400" /> 4-Week Forward Allocation &amp; Bandwidth
               </CardTitle>
-              <CardDescription>Live hours allocated across active studio milestones</CardDescription>
+              <CardDescription>Live project assignments and weekly capacity tracking</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                {profile.weeklyAllocations.map((week, idx) => {
-                  const isOver = week.allocatedHours > 40
-                  return (
-                    <div
-                      key={idx}
-                      className={cn(
-                        "p-4 rounded-xl border space-y-2",
-                        isOver
-                          ? "bg-destructive/10 border-destructive/40 text-destructive"
-                          : "bg-slate-950/80 border-slate-800 text-foreground"
-                      )}
-                    >
-                      <span className="text-xs font-bold block">{week.weekLabel}</span>
-                      <p className="text-lg font-mono font-black">{week.allocatedHours}h / 40h</p>
-                      <span className="text-[10px] text-muted-foreground block">
-                        {week.projects.length} Active Projects
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* Projects Breakdown */}
-              <div className="pt-3 space-y-2">
-                <h4 className="text-xs font-bold text-foreground">Active Committed Projects:</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  {profile.weeklyAllocations[0]?.projects.map((proj, i) => (
-                    <div key={i} className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between">
-                      <div>
-                        <span className="font-bold text-foreground">{proj.projectName}</span>
-                        <p className="text-[10px] text-muted-foreground">{proj.role}</p>
-                      </div>
-                      <Badge className="bg-primary/20 text-primary border-primary/30 font-mono text-[10px]">
-                        {proj.hours} hrs/wk
+            <CardContent className="p-5 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {profile.weeklyAllocations.map((alloc, idx) => (
+                  <div key={idx} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-foreground">{alloc.weekLabel}</span>
+                      <Badge
+                        variant={alloc.utilizationPct > 100 ? "destructive" : alloc.utilizationPct > 80 ? "warning" : "success"}
+                        className="text-[10px] font-mono"
+                      >
+                        {alloc.utilizationPct}%
                       </Badge>
                     </div>
-                  ))}
-                </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>Allocated: <strong>{alloc.allocatedHours}h</strong></span>
+                        <span>Capacity: <strong>{alloc.capacityHours}h</strong></span>
+                      </div>
+                      <div className="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className={cn(
+                            "h-full rounded-full transition-all",
+                            alloc.utilizationPct > 100 ? "bg-red-500" : alloc.utilizationPct > 80 ? "bg-amber-500" : "bg-emerald-500"
+                          )}
+                          style={{ width: `${Math.min(alloc.utilizationPct, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-900 space-y-1">
+                      <span className="text-[10px] text-muted-foreground block font-medium">Assigned Projects:</span>
+                      {alloc.projects.map((proj, pIdx) => (
+                        <div key={pIdx} className="text-[11px] flex items-center justify-between text-slate-300">
+                          <span className="truncate max-w-[130px]">{proj.projectName}</span>
+                          <span className="font-mono text-muted-foreground">{proj.hours}h</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
@@ -368,12 +508,12 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
         {/* TAB 3: TIMELOGS & ACTIVITY */}
         <TabsContent value="timelogs" className="space-y-4 animate-fade-in mt-0">
           <Card className="border-slate-800 bg-slate-900/80 shadow-lg">
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 border-b border-slate-800">
               <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
                 <Clock className="h-4 w-4 text-blue-400" /> Active Stopwatch &amp; Timelogs
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4 text-xs">
+            <CardContent className="p-5 space-y-4 text-xs">
               {profile.activeTask && (
                 <div className="p-4 rounded-xl bg-slate-950/90 border border-emerald-500/30 flex items-center justify-between">
                   <div className="space-y-1">
@@ -417,7 +557,7 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
                 </div>
               ) : (
                 <p className="text-muted-foreground text-[11px]">
-                  No past timelogs recorded yet for this member. Detailed historical timelogs and billable client hours can also be filtered on the main Time Log dashboard.
+                  No past timelogs recorded yet for this member.
                 </p>
               )}
             </CardContent>
@@ -427,13 +567,13 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
         {/* TAB 4: MEMBER DETAILS & COMPENSATION */}
         <TabsContent value="settings" className="space-y-4 animate-fade-in mt-0">
           <Card className="border-slate-800 bg-slate-900/80 shadow-lg">
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 border-b border-slate-800">
               <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
                 <User className="h-4 w-4 text-amber-400" /> Member Employment &amp; Compensation Details
               </CardTitle>
               <CardDescription>Director &amp; PM access controls</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4 text-xs">
+            <CardContent className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <Label className="text-[11px]">Full Name</Label>
@@ -446,179 +586,138 @@ export function MemberProfileDetailClient({ initialProfile, currentRole, timelog
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Official Email</Label>
+                  <Label className="text-[11px]">Studio Role</Label>
                   <Input
-                    value={profile.email}
+                    value={profile.role}
                     disabled={!canEdit}
-                    onChange={e => setProfile({ ...profile, email: e.target.value })}
+                    onChange={e => setProfile({ ...profile, role: e.target.value })}
                     className="h-8 text-xs bg-slate-950"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Department</Label>
-                  <select
-                    value={profile.department}
-                    disabled={!canEdit}
-                    onChange={e => setProfile({ ...profile, department: e.target.value as any })}
-                    className="w-full h-8 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs shadow-sm"
-                  >
-                    <option value="DIGITAL">Digital Product UI/UX</option>
-                    <option value="BRAND">Brand Identity</option>
-                    <option value="HARDWARE">Industrial Hardware &amp; CAD</option>
-                    <option value="LEADERSHIP">Studio Leadership</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">Employment Type</Label>
-                  <select
-                    value={profile.employmentType}
-                    disabled={!canEdit}
-                    onChange={e => setProfile({ ...profile, employmentType: e.target.value as any })}
-                    className="w-full h-8 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs shadow-sm"
-                  >
-                    <option value="FULL_TIME">Full-Time Employee</option>
-                    <option value="CONTRACTOR">Contractor / Specialist</option>
-                    <option value="INTERN">Design Intern</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">Hourly Billing Rate (INR ₹)</Label>
+                  <Label className="text-[11px]">Billing Rate (INR/hour)</Label>
                   <Input
                     type="number"
                     value={profile.hourlyRateINR}
                     disabled={!canEdit}
                     onChange={e => setProfile({ ...profile, hourlyRateINR: Number(e.target.value) })}
-                    className="h-8 text-xs bg-slate-950 font-mono text-primary"
+                    className="h-8 text-xs bg-slate-950 font-mono"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Base Weekly Capacity (Hours)</Label>
+                  <Label className="text-[11px]">Billing Rate (USD/hour)</Label>
                   <Input
                     type="number"
-                    value={profile.weeklyCapacityHours}
+                    value={profile.hourlyRateUSD}
                     disabled={!canEdit}
-                    onChange={e => setProfile({ ...profile, weeklyCapacityHours: Number(e.target.value) })}
-                    className="h-8 text-xs bg-slate-950 font-mono text-emerald-400"
+                    onChange={e => setProfile({ ...profile, hourlyRateUSD: Number(e.target.value) })}
+                    className="h-8 text-xs bg-slate-950 font-mono"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Location / City</Label>
-                  <Input
-                    value={profile.location || ""}
+                  <Label className="text-[11px]">Primary Capability Pillar</Label>
+                  <select
+                    value={profile.primaryCapability || "Digital Design"}
                     disabled={!canEdit}
-                    onChange={e => setProfile({ ...profile, location: e.target.value })}
-                    className="h-8 text-xs bg-slate-950"
-                  />
+                    onChange={e => setProfile({ ...profile, primaryCapability: e.target.value as any })}
+                    className="w-full h-8 rounded-md border border-input bg-slate-950 px-3 py-1 text-xs"
+                  >
+                    <option value="Digital Design">Digital Design</option>
+                    <option value="Product Design">Product Design</option>
+                    <option value="Brand Design">Brand Design</option>
+                  </select>
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Contact Phone</Label>
-                  <Input
-                    value={profile.phone || ""}
+                  <Label className="text-[11px]">M.O.N.K. Strength</Label>
+                  <select
+                    value={profile.monkStrength || "Nonconformist Design"}
                     disabled={!canEdit}
-                    onChange={e => setProfile({ ...profile, phone: e.target.value })}
-                    className="h-8 text-xs bg-slate-950"
-                  />
+                    onChange={e => setProfile({ ...profile, monkStrength: e.target.value as any })}
+                    className="w-full h-8 rounded-md border border-input bg-slate-950 px-3 py-1 text-xs"
+                  >
+                    <option value="Mindful Discovery">Mindful Discovery (Research &amp; Context)</option>
+                    <option value="Organized Definition">Organized Definition (Synthesis &amp; Brief)</option>
+                    <option value="Nonconformist Design">Nonconformist Design (Ideation &amp; Prototyping)</option>
+                    <option value="Karma Delivery">Karma Delivery (Refinement &amp; Handoff)</option>
+                  </select>
                 </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-[11px]">Biography &amp; Core Expertise</Label>
-                <textarea
-                  rows={3}
-                  value={profile.bio || ""}
-                  disabled={!canEdit}
-                  onChange={e => setProfile({ ...profile, bio: e.target.value })}
-                  className="w-full text-xs rounded-xl border border-slate-800 bg-slate-950 p-3 leading-relaxed outline-none resize-none text-slate-200"
-                />
               </div>
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
 
-      {/* ── ADD SKILL MODAL ── */}
+      {/* ADD CAPABILITY MODAL */}
       {isAddSkillOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="bg-slate-900 border border-slate-700/90 shadow-2xl rounded-2xl w-full max-w-md overflow-hidden animate-scale-in">
-            <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-primary" /> Add Skill to Profile
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setIsAddSkillOpen(false)}
+        >
+          <div
+            className="bg-slate-900 border border-primary/50 shadow-2xl rounded-2xl max-w-md w-full p-5 space-y-4 text-foreground"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-border/40">
+              <h3 className="font-bold text-sm flex items-center gap-2">
+                <Plus className="h-4 w-4 text-primary" /> Add Studio Capability
               </h3>
-              <button
-                type="button"
-                onClick={() => setIsAddSkillOpen(false)}
-                className="p-1 rounded-lg hover:bg-slate-800 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
+              <button onClick={() => setIsAddSkillOpen(false)} className="p-1 rounded-lg text-muted-foreground hover:text-foreground">
+                <Shield className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="p-4 space-y-3 text-xs">
+            <div className="space-y-3 text-xs">
               <div className="space-y-1">
-                <Label className="text-[11px]">Discipline Category</Label>
+                <Label className="text-xs">Select deMONK Official Capability</Label>
                 <select
-                  value={newSkillCategory}
-                  onChange={e => setNewSkillCategory(e.target.value as any)}
-                  className="w-full h-9 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs shadow-sm"
+                  value={selectedCapabilityName}
+                  onChange={e => setSelectedCapabilityName(e.target.value)}
+                  className="w-full h-9 rounded-md border border-input bg-slate-950 px-3 py-1 text-xs text-foreground"
                 >
-                  <option value="DIGITAL_UIUX">Digital Product UI/UX</option>
-                  <option value="BRAND_IDENTITY">Brand Identity</option>
-                  <option value="INDUSTRIAL_CAD">Industrial CAD &amp; Hardware</option>
-                  <option value="DEV_TECH">Creative Tech &amp; Engineering</option>
+                  <optgroup label="Digital Design (13)">
+                    {ALL_DESIGN_CAPABILITIES.filter(c => c.pillar === "DIGITAL_DESIGN").map(c => (
+                      <option key={c.id} value={c.name}>{c.name}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Brand Design (15)">
+                    {ALL_DESIGN_CAPABILITIES.filter(c => c.pillar === "BRAND_DESIGN").map(c => (
+                      <option key={c.id} value={c.name}>{c.name}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Product Design (11)">
+                    {ALL_DESIGN_CAPABILITIES.filter(c => c.pillar === "PRODUCT_DESIGN").map(c => (
+                      <option key={c.id} value={c.name}>{c.name}</option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[11px]">Skill Name *</Label>
-                <Input
-                  placeholder="e.g. Three.js / WebGL / SolidWorks CAD"
-                  value={newSkillName}
-                  onChange={e => setNewSkillName(e.target.value)}
-                  className="h-9 text-xs bg-slate-950"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-[11px]">Initial Proficiency Rating (1 to 5 Stars)</Label>
-                <div className="flex items-center gap-1 pt-1">
-                  {[1, 2, 3, 4, 5].map(star => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setNewSkillRating(star)}
-                      className={cn(
-                        "p-1.5 rounded transition-transform hover:scale-110",
-                        star <= newSkillRating ? "text-amber-400 fill-amber-400" : "text-slate-700"
-                      )}
-                    >
-                      <Star className={cn("h-4 w-4", star <= newSkillRating && "fill-amber-400")} />
-                    </button>
+                <Label className="text-xs">Initial Ownership Level</Label>
+                <select
+                  value={newSkillLevel}
+                  onChange={e => setNewSkillLevel(Number(e.target.value) as OwnershipLevel)}
+                  className="w-full h-9 rounded-md border border-input bg-slate-950 px-3 py-1 text-xs text-foreground font-mono"
+                >
+                  {OWNERSHIP_LEVELS.map(lvl => (
+                    <option key={lvl.level} value={lvl.level}>
+                      {lvl.tag} — {lvl.name} ({lvl.verb})
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
             </div>
 
-            <div className="p-3 bg-slate-950/60 border-t border-slate-800 flex items-center justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsAddSkillOpen(false)}
-                className="text-xs text-muted-foreground"
-              >
+            <div className="flex justify-end gap-2 pt-2 border-t border-border/30">
+              <Button variant="ghost" size="sm" onClick={() => setIsAddSkillOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                size="sm"
-                onClick={handleAddSkillSubmit}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-sm"
-              >
-                Add Skill
+              <Button size="sm" onClick={handleAddSkillSubmit} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
+                Add Capability
               </Button>
             </div>
           </div>

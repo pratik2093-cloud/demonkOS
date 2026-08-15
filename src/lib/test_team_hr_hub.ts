@@ -140,22 +140,26 @@ async function runTeamHRHubQATest() {
     console.log(`✅ Leave Request Approved: Status = ${approvedLeave.status}, ApprovedBy = ${approvedLeave.approved_by}`)
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 5. TEST MEMBER PROFILE, SKILL MATRIX & RATES MUTATION
+    // 5. TEST MEMBER PROFILE, CAPABILITY MATRIX & RATES MUTATION
     // ─────────────────────────────────────────────────────────────────────────
-    console.log("\n5. Testing Member Profile & Skill Rating Mutation...")
+    console.log("\n5. Testing Member Profile & Capability Matrix Mutation...")
     const updatedProf = updateMemberProfile(newMemberId, {
       hourlyRateINR: 2200,
       hourlyRateUSD: 28,
       department: "DIGITAL",
+      primaryCapability: "Digital Design",
+      secondaryCapability: "Brand Design",
+      specialisation: "Interaction Design & Tokens",
+      monkStrength: "Nonconformist Design",
       skills: [
-        { skillId: "sk-01", skillName: "Figma Design Systems & Tokens", category: "DIGITAL_UIUX", rating: 5, verifiedProjectsCount: 8 },
-        { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 5, verifiedProjectsCount: 6 },
-        { skillId: "sk-14", skillName: "Next.js & Modern React Engineering", category: "DEV_TECH", rating: 4, verifiedProjectsCount: 3 },
+        { skillId: "dd-05", skillName: "Interaction Design", pillar: "DIGITAL_DESIGN", level: 5, levelTag: "L5", levelName: "Define", verifiedProjectsCount: 8 },
+        { skillId: "dd-08", skillName: "Visual Design Systems", pillar: "DIGITAL_DESIGN", level: 4, levelTag: "L4", levelName: "Lead", verifiedProjectsCount: 6 },
+        { skillId: "bd-05", skillName: "Brand Positioning", pillar: "BRAND_DESIGN", level: 3, levelTag: "L3", levelName: "Own", verifiedProjectsCount: 3 },
       ],
     })
 
     if (!updatedProf) throw new Error("Failed to update member profile!")
-    console.log(`✅ Member Profile Updated: Rate = ₹${updatedProf.hourlyRateINR}/hr ($${updatedProf.hourlyRateUSD}/hr), Skills Count = ${updatedProf.skills.length}`)
+    console.log(`✅ Member Profile Updated: Rate = ₹${updatedProf.hourlyRateINR}/hr ($${updatedProf.hourlyRateUSD}/hr), Capabilities Count = ${updatedProf.skills.length}`)
 
     // ─────────────────────────────────────────────────────────────────────────
     // 6. TEST SPECIALIST CONTRACTOR BOOKING FOR STUDIO PROJECTS

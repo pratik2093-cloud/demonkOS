@@ -21,7 +21,11 @@ import {
 } from "./vault_store"
 import {
   DEFAULT_TEAM_PROFILES,
-  DEFAULT_SKILL_TAXONOMY,
+  PRODUCT_DESIGN_CAPABILITIES,
+  DIGITAL_DESIGN_CAPABILITIES,
+  BRAND_DESIGN_CAPABILITIES,
+  MONK_PROCESS_STAGES,
+  OWNERSHIP_LEVELS,
   DEFAULT_CONTRACTORS,
   getTeamResources,
   getMemberProfile,
@@ -200,9 +204,9 @@ export async function runDeepSystemQA() {
   assert("Studio Vault", "Agency Operating SOP Handbooks", DEFAULT_HANDBOOKS.length >= 3, `${DEFAULT_HANDBOOKS.length} operational SOP playbooks loaded`, `Missing handbooks`, tV6)
 
   // ─────────────────────────────────────────────────────────────────────────
-  // 8. RESOURCE HEATMAP, SKILL MATRIX & MEMBER PROFILES
+  // 8. RESOURCE HEATMAP, CAPABILITY FRAMEWORK & M.O.N.K. PROCESS LAYER
   // ─────────────────────────────────────────────────────────────────────────
-  console.log("\n--- 8. Resource Heatmap, Bandwidth & Member Profiles ---")
+  console.log("\n--- 8. Resource Heatmap, Capability Framework & M.O.N.K. Process Layer ---")
   const tR1 = Date.now()
   const resources = getTeamResources()
   assert("Resource Heatmap", "4-Week Bandwidth & Allocations", resources.length >= 1, `${resources.length} active studio team profiles monitored with weekly capacity`, `Missing allocations`, tR1)
@@ -212,7 +216,11 @@ export async function runDeepSystemQA() {
   assert("Resource Heatmap", "Real-Time Workload Active Timers", activeTimers.length >= 1, `${activeTimers.length} live stopwatches logging project tasks`, `No active timers`, tR2)
 
   const tR3 = Date.now()
-  assert("Skill Matrix", "Multi-Discipline Skill Taxonomy", DEFAULT_SKILL_TAXONOMY.length === 4, `4 disciplines (UI/UX, Brand, CAD, Dev) configured`, `Missing taxonomy`, tR3)
+  const totalCaps = PRODUCT_DESIGN_CAPABILITIES.length + DIGITAL_DESIGN_CAPABILITIES.length + BRAND_DESIGN_CAPABILITIES.length
+  assert("Capability Architecture", "3 Primary Design Pillars (Product, Digital, Brand)", PRODUCT_DESIGN_CAPABILITIES.length === 11 && DIGITAL_DESIGN_CAPABILITIES.length === 13 && BRAND_DESIGN_CAPABILITIES.length === 15, `39 official capabilities configured (11 Product, 13 Digital, 15 Brand)`, `Missing capabilities`, tR3)
+
+  const tR3b = Date.now()
+  assert("M.O.N.K. Process", "Unified Process Layer (M.O.N.K.)", MONK_PROCESS_STAGES.length === 4 && OWNERSHIP_LEVELS.length === 5, `4 M.O.N.K. stages (Discovery, Definition, Design, Karma) & 5 ownership levels (L1-L5)`, `Missing MONK spec`, tR3b)
 
   const tR4 = Date.now()
   const bookedCnt = bookContractor("cnt-01", "Moksha Web Platform")

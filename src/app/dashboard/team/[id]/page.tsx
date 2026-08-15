@@ -61,9 +61,14 @@ export default async function MemberDetailPage({ params }: { params: Params }) {
       hourlyRateUSD: profile?.hourlyRateUSD || (isDirector ? 45 : isPM ? 35 : 25),
       weeklyCapacityHours: profile?.weeklyCapacityHours || 40,
       joinedDate: dbUser.created_at?.split("T")[0] || profile?.joinedDate || "2024-01-01",
+      primaryCapability: profile?.primaryCapability || (isEngineer ? "Product Design" : "Digital Design"),
+      secondaryCapability: profile?.secondaryCapability || "Brand Design",
+      specialisation: profile?.specialisation || (isEngineer ? "3D Modeling & DFM" : "Interaction Design & Tokens"),
+      monkStrength: profile?.monkStrength || "Nonconformist Design",
+      supportingCapabilities: profile?.supportingCapabilities || ["Wireframing & Prototyping", "UX Research & Strategy"],
       skills: profile?.skills || [
-        { skillId: "sk-01", skillName: "Figma Design Systems & Tokens", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 4 },
-        { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 3 },
+        { skillId: "dd-05", skillName: "Interaction Design", pillar: "DIGITAL_DESIGN", level: 4, levelTag: "L4", levelName: "Lead", verifiedProjectsCount: 4 },
+        { skillId: "dd-08", skillName: "Visual Design Systems", pillar: "DIGITAL_DESIGN", level: 4, levelTag: "L4", levelName: "Lead", verifiedProjectsCount: 3 },
       ],
       weeklyAllocations: profile?.weeklyAllocations || [
         { weekLabel: "Week 1 (Aug 18 - 24)", allocatedHours: Math.min(totalAssignedHours || 32, 44), capacityHours: 40, utilizationPct: Math.round(((totalAssignedHours || 32) / 40) * 100), projects: [{ projectName: "Studio Deliverables", hours: totalAssignedHours || 32, role: "Execution" }] },
