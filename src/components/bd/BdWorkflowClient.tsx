@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -46,17 +46,24 @@ export function BdWorkflowClient({ initialDeals, clients }: Props) {
   const [activeDealId, setActiveDealId] = useState<string>(initialDeals[0]?.id || "")
   const [currentStep, setCurrentStep] = useState<number>(1)
   const [isSaving, setIsSaving] = useState(false)
+  const processedParamRef = useRef<string | null>(null)
 
-  // Auto-link client from URL params (?clientId=...&clientName=...)
+  // Auto-link client from URL params (?clientId=...&clientName=...) safely without duplicate keys
   useEffect(() => {
     const qClientId = searchParams.get("clientId")
     const qClientName = searchParams.get("clientName")
+    const paramKey = `${qClientId || ""}-${qClientName || ""}`
 
-    if (qClientId || qClientName) {
-      const existingClientDeal = deals.find(d => d.client_id === qClientId)
-      if (existingClientDeal) {
-        setActiveDealId(existingClientDeal.id)
-      } else {
+    if ((qClientId || qClientName) && processedParamRef.current !== paramKey) {
+      processedParamRef.current = paramKey
+
+      setDeals(prevDeals => {
+        const existingClientDeal = prevDeals.find(d => (qClientId && d.client_id === qClientId) || (qClientName && d.client_name === qClientName))
+        if (existingClientDeal) {
+          setActiveDealId(existingClientDeal.id)
+          return prevDeals
+        }
+
         const foundClient = clients.find(c => c.id === qClientId)
         const autoDeal: DealRecord = {
           id: `deal-${Date.now()}`,
@@ -80,10 +87,11 @@ export function BdWorkflowClient({ initialDeals, clients }: Props) {
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }
-        setDeals(prev => [autoDeal, ...prev])
+
         setActiveDealId(autoDeal.id)
         setCurrentStep(1)
-      }
+        return [autoDeal, ...prevDeals.filter(d => d.id !== autoDeal.id)]
+      })
     }
   }, [searchParams, clients])
 
