@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
-import { MASTER_TEMPLATES } from "@/lib/templates"
+import { MASTER_TEMPLATES, getMonkBlueprintForService } from "@/lib/templates"
 import { calculateStage, calculateWaterfall } from "@/lib/pricing"
 import { getMemoryDeal, saveMemoryDeal } from "@/lib/deals_store"
 
@@ -35,7 +35,7 @@ export async function POST(
         currency: contract.currency || "INR",
         icp_score: 90,
         lead_status: "HOT",
-        template_id: "tpl-web-master",
+        template_id: "tpl-digital-monk",
         sow_markdown: contract.scope_markdown,
         sop_markdown: contract.terms_and_conditions,
         vault_documents: [],
@@ -51,7 +51,8 @@ export async function POST(
   }
 
   const template =
-    MASTER_TEMPLATES.find(t => t.id === deal.template_id) || MASTER_TEMPLATES[0]
+    MASTER_TEMPLATES.find(t => t.id === deal.template_id) ||
+    getMonkBlueprintForService(deal.service_type)
 
   const projectId = deal.project_id || deal.id
   const projectName = deal.title.includes("—") ? deal.title.split("—")[0].trim() : deal.title

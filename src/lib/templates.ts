@@ -16,7 +16,7 @@ export interface TemplateStage {
   hrsPerPerson: number
   numPeople: number
   hourlyRate: number
-  isPreTask?: boolean // Business Development or Pre-Project PM scoping
+  isPreTask?: boolean
   tasks: TemplateTask[]
 }
 
@@ -24,6 +24,7 @@ export interface MasterProjectTemplate {
   id: string
   name: string
   serviceType: string
+  discipline: "PRODUCT_DESIGN" | "DIGITAL_DESIGN" | "BRAND_DESIGN"
   description: string
   defaultMarginPct: number
   defaultCommissionPct: number
@@ -32,436 +33,482 @@ export interface MasterProjectTemplate {
 }
 
 export const MASTER_TEMPLATES: MasterProjectTemplate[] = [
-  // ── 1. DIGITAL UI/UX & WEBSITE MASTER TEMPLATE (13-STAGE MODEL + BD/PM) ──
+  // ─────────────────────────────────────────────────────────────────────────────
+  // 1. PRODUCT DESIGN — deMONK M.O.N.K. MASTER BLUEPRINT
+  // ─────────────────────────────────────────────────────────────────────────────
   {
-    id: "tpl-web-master",
-    name: "13-Stage Digital Web & UI/UX Master Template",
-    serviceType: "WEBSITE_DESIGN",
-    description: "Complete end-to-end design & development system with BD scoping, PM governance, and developer handoff",
+    id: "tpl-product-monk",
+    name: "Product Design M.O.N.K. Framework",
+    serviceType: "INDUSTRIAL_DESIGN",
+    discipline: "PRODUCT_DESIGN",
+    description: "Industrial hardware engineering, 3D CAD Class-A surfacing, CMF specifications, DFM tooling & prototyping",
     defaultMarginPct: 25,
     defaultCommissionPct: 5,
     defaultBufferPct: 10,
     stages: [
       {
-        stageName: "0. Business Development & Scoping (Pre-Project)",
+        stageName: "M — Mindful Discovery (Product Research & Context)",
         roleName: "Director",
-        hrsPerPerson: 10,
+        hrsPerPerson: 20,
         numPeople: 1,
         hourlyRate: 2500,
         isPreTask: true,
         tasks: [
           {
-            name: "Initial Discovery Call & Requirements Gathering",
-            description: "Clarify business goals, target audience, and feature requirements with stakeholders",
-            estimatedHours: 4,
+            name: "Hardware Market Research & Competitor Benchmarking",
+            description: "Physical teardowns, target BOM cost model, regulatory compliance, and thermal/power form-factor envelopes",
+            estimatedHours: 10,
             priority: "P1",
-            subtasks: ["Review client intake brief", "Conduct 60-min discovery session", "Compile meeting notes & project constraints"],
+            subtasks: [
+              "Hardware competitor form-factor audit",
+              "BOM target & manufacturing tier analysis",
+              "Regulatory & ingress constraints (IP67, CE, FCC)",
+            ],
           },
           {
-            name: "SOW Scope Definition & Commercial Proposal",
-            description: "Assemble deliverable inventory, pricing waterfall, and draft formal Statement of Work",
-            estimatedHours: 6,
+            name: "Anthropometric Grip & Ergonomic Context Study",
+            description: "Target user percentiles (P5 to P95), center-of-gravity balance, and tactile handling requirements",
+            estimatedHours: 10,
             priority: "P1",
-            subtasks: ["Estimate stage-wise hours with PM", "Calculate pricing waterfall & floor price", "Draft SOW agreement document", "Execute digital client contract"],
+            subtasks: [
+              "User percentile grip exploration",
+              "Center-of-gravity & weight balance mapping",
+              "Environmental usage context documentation",
+            ],
           },
         ],
       },
       {
-        stageName: "1. Information Architecture & UX Wireframing",
+        stageName: "O — Organized Definition (Architecture & Material Selection)",
         roleName: "Project Manager",
-        hrsPerPerson: 20,
+        hrsPerPerson: 25,
         numPeople: 1,
         hourlyRate: 2000,
         tasks: [
           {
-            name: "Sitemap & Page Hierarchy Definition",
-            description: "Map navigation tree and user journeys",
-            estimatedHours: 8,
-            priority: "P1",
-            subtasks: ["Define primary & secondary navigation", "Map user conversion funnels", "Validate mobile responsive hierarchy"],
-          },
-          {
-            name: "Low-Fidelity Wireframing (Key User Flows)",
-            description: "Structural layout wireframes for all core screens",
+            name: "Mechanical Design Brief & Internal Architecture Envelope",
+            description: "Define internal PCB keep-out zones, connector access, battery mounts, and thermal heat sink dissipation",
             estimatedHours: 12,
+            priority: "P1",
+            subtasks: [
+              "Internal component packaging volume study",
+              "Thermal vent & airflow channel layout",
+              "Cable routing & connector accessibility specs",
+            ],
+          },
+          {
+            name: "Material Selection & DFM Strategy Specification",
+            description: "Select production polymer resins, metal alloys, draft angles, and injection mold parting lines",
+            estimatedHours: 13,
             priority: "P2",
-            subtasks: ["Homepage wireframe", "Product/Dashboard flow wireframe", "Checkout/Lead capture wireframe"],
+            subtasks: [
+              "Polymer grade selection (PC-ABS, POM, PEEK)",
+              "Alloy specification (6061-T6 Aluminum / Stainless)",
+              "Preliminary parting line & draft angle matrix",
+            ],
           },
         ],
       },
       {
-        stageName: "2. Moodboarding & Visual Direction",
+        stageName: "N — Nonconformist Design (3D CAD, CMF & Prototyping)",
         roleName: "Designer",
-        hrsPerPerson: 25,
-        numPeople: 1,
-        hourlyRate: 1500,
-        tasks: [
-          {
-            name: "Art Direction & 2 Visual Moodboard Concepts",
-            description: "Curate typography pairings, color systems, and visual tone benchmarks",
-            estimatedHours: 15,
-            priority: "P2",
-            subtasks: ["Curate UI aesthetic references", "Select Google/Custom web typography", "Create 2 distinct moodboard artboards"],
-          },
-          {
-            name: "Client Creative Alignment & Sign-off",
-            description: "Present visual directions to client leadership",
-            estimatedHours: 10,
-            priority: "P1",
-            subtasks: ["Conduct client visual review", "Lock preferred aesthetic direction", "Document feedback pins"],
-          },
-        ],
-      },
-      {
-        stageName: "3. Design System & Component Library",
-        roleName: "Designer",
-        hrsPerPerson: 40,
-        numPeople: 1,
-        hourlyRate: 1500,
-        tasks: [
-          {
-            name: "Figma Design Tokens (Color, Typography, Elevation)",
-            description: "WCAG AAA accessible semantic design tokens",
-            estimatedHours: 16,
-            priority: "P1",
-            subtasks: ["Setup light/dark semantic color palette", "Configure typographic scale and tracking", "Create 8pt spatial grid & radius tokens"],
-          },
-          {
-            name: "Core UI Component Library (Atoms, Molecules, Organisms)",
-            description: "Buttons, form controls, modals, cards, and tables",
-            estimatedHours: 24,
-            priority: "P1",
-            subtasks: ["Button variants & hover/active states", "Input fields & validation error states", "Navigation header & mobile drawer components"],
-          },
-        ],
-      },
-      {
-        stageName: "4. High-Fidelity UI Screens (Desktop & Mobile)",
-        roleName: "Designer",
-        hrsPerPerson: 50,
-        numPeople: 2,
-        hourlyRate: 1500,
-        tasks: [
-          {
-            name: "Desktop High-Fidelity Screens",
-            description: "Full production UI design for all responsive desktop views",
-            estimatedHours: 50,
-            priority: "P1",
-            subtasks: ["Hero section & conversion zones", "Feature showcases & interactive cards", "Pricing & testimonial layouts"],
-          },
-          {
-            name: "Mobile & Tablet Adaptive Layouts",
-            description: "Touch-optimized layouts for iOS/Android viewport breakpoints",
-            estimatedHours: 50,
-            priority: "P1",
-            subtasks: ["Mobile navigation & drawer menu", "Vertical form stacking & tap target sizing", "Mobile bottom sheet interactions"],
-          },
-        ],
-      },
-      {
-        stageName: "5. Interactive Prototype & Micro-interactions",
-        roleName: "Designer",
-        hrsPerPerson: 25,
-        numPeople: 1,
-        hourlyRate: 1500,
-        tasks: [
-          {
-            name: "Figma Smart Animate Click-Through Prototype",
-            description: "Interactive prototype demonstrating page transitions and modal flows",
-            estimatedHours: 15,
-            priority: "P2",
-            subtasks: ["Connect screen link hotspots", "Configure easing curves (cubic-bezier)", "Record interactive prototype walkthrough video"],
-          },
-          {
-            name: "Micro-Animation Specifications",
-            description: "Hover states, loader spinners, and scroll reveal timings",
-            estimatedHours: 10,
-            priority: "P3",
-            subtasks: ["Define CSS transition durations", "Document Lottie/Rive asset requirements", "Handoff easing specs to engineering"],
-          },
-        ],
-      },
-      {
-        stageName: "6. Frontend Web Build & Developer Handoff",
-        roleName: "Engineer",
         hrsPerPerson: 60,
-        numPeople: 1,
+        numPeople: 2,
         hourlyRate: 1800,
         tasks: [
           {
-            name: "Next.js / Tailwind Architecture & Routing",
-            description: "Clean semantic HTML5 structure with responsive CSS",
-            estimatedHours: 35,
+            name: "3D Class-A Surfacing & SolidWorks Assemblies",
+            description: "Parametric solid modeling, G2 curvature continuity, screw bosses, snap-fits, and rib reinforcements",
+            estimatedHours: 40,
             priority: "P1",
-            subtasks: ["Setup responsive page routes", "Implement design system tokens", "Build interactive UI components"],
+            subtasks: [
+              "Rhino G2 surface curvature modeling",
+              "Parametric SolidWorks part tree architecture",
+              "Bosses, snap-fits, and structural rib detailing",
+              "Mechanical assembly interference check",
+            ],
           },
           {
-            name: "Responsive QA & Cross-Browser Optimization",
-            description: "Audit Chrome, Safari, iOS, and Android rendering",
-            estimatedHours: 25,
-            priority: "P1",
-            subtasks: ["Lighthouse A11y & Performance audit", "Cross-browser CSS bug fixes", "Final client staging deploy & DNS hookup"],
-          },
-        ],
-      },
-    ],
-  },
-
-  // ── 2. BRAND IDENTITY MASTER TEMPLATE ──
-  {
-    id: "tpl-brand-master",
-    name: "Brand Identity & Packaging Master Template",
-    serviceType: "BRAND_IDENTITY",
-    description: "Complete visual identity system, logo suite, packaging dielines, and brand guidelines manual",
-    defaultMarginPct: 25,
-    defaultCommissionPct: 5,
-    defaultBufferPct: 10,
-    stages: [
-      {
-        stageName: "0. BD Scoping & Brand Discovery (Pre-Project)",
-        roleName: "Director",
-        hrsPerPerson: 8,
-        numPeople: 1,
-        hourlyRate: 2500,
-        isPreTask: true,
-        tasks: [
-          {
-            name: "Brand Questionnaire & Competitive Audit",
-            description: "Analyze market landscape, tone of voice, and brand archetype",
-            estimatedHours: 4,
-            priority: "P1",
-            subtasks: ["Send brand intake questionnaire", "Audit top 5 competitor brands", "Synthesize positioning takeaways"],
-          },
-          {
-            name: "SOW Deliverables Lock & Terms Agreement",
-            description: "Define exact packaging SKUs, collateral list, and revision limits",
-            estimatedHours: 4,
-            priority: "P1",
-            subtasks: ["Itemize brand collateral deliverables", "Lock 3-round revision limit", "Sign SOW agreement"],
-          },
-        ],
-      },
-      {
-        stageName: "1. Brand Strategy & Core Positioning",
-        roleName: "Project Manager",
-        hrsPerPerson: 15,
-        numPeople: 1,
-        hourlyRate: 2000,
-        tasks: [
-          {
-            name: "Brand Positioning Statement & Archetype",
-            description: "Define mission, vision, brand values, and verbal tone",
-            estimatedHours: 8,
-            priority: "P1",
-            subtasks: ["Draft brand purpose statement", "Establish tone of voice principles", "Define primary brand messaging pillars"],
-          },
-          {
-            name: "Visual Moodboards (3 Aesthetic Directions)",
-            description: "Exploration of imagery, typography, and color atmospheres",
-            estimatedHours: 7,
+            name: "Color, Material & Finish (CMF) & KeyShot Rendering",
+            description: "Define Pantone/RAL palette, mold texturing standards (VDI 3400), and photo-real studio hero renders",
+            estimatedHours: 20,
             priority: "P2",
-            subtasks: ["Curate moodboard directions", "Client alignment presentation", "Lock visual territory"],
-          },
-        ],
-      },
-      {
-        stageName: "2. Logo Construction & Symbol Suite",
-        roleName: "Designer",
-        hrsPerPerson: 40,
-        numPeople: 1,
-        hourlyRate: 1500,
-        tasks: [
-          {
-            name: "Primary & Secondary Logomark Exploration",
-            description: "Concept sketches, geometric grid construction, and vector refinement",
-            estimatedHours: 25,
-            priority: "P1",
-            subtasks: ["Ideate 3 distinct logo directions", "Build geometric grid & vector lines", "Test monochrome readability at 16px"],
+            subtasks: [
+              "CMF specification chart (Pantone/Anodization/Texture)",
+              "KeyShot photo-real lighting studio setup",
+              "Render deliverable package (360 views & details)",
+            ],
           },
           {
-            name: "Logo Variations & Lockups",
-            description: "Horizontal, vertical, monogram icon, and watermark versions",
-            estimatedHours: 15,
-            priority: "P2",
-            subtasks: ["Generate horizontal & vertical lockups", "Create circular avatar/favicon icon", "Establish clear space & minimum size rules"],
-          },
-        ],
-      },
-      {
-        stageName: "3. Packaging Dielines & CMF Swatches",
-        roleName: "Designer",
-        hrsPerPerson: 35,
-        numPeople: 1,
-        hourlyRate: 1500,
-        tasks: [
-          {
-            name: "Packaging Dieline Design & Print Pre-Press",
-            description: "Production packaging artwork for boxes, labels, and pouches",
+            name: "Physical SLA/SLS 3D Print Prototyping & Tolerance Testing",
+            description: "Fabricate functional prototypes, test snap-fit deflections, and validate ergonomics",
             estimatedHours: 20,
             priority: "P1",
-            subtasks: ["Setup 1:1 CAD dieline templates", "Apply Pantone colors & foil-stamp layers", "Prepare print-ready PDF with bleed & trim marks"],
-          },
-          {
-            name: "CMF Material & Finish Specification",
-            description: "Specify paper GSM, foil stamping, embossing, and spot UV",
-            estimatedHours: 15,
-            priority: "P2",
-            subtasks: ["Select paper stocks & coatings", "Issue vendor sample PO", "Inspect physical print proofs"],
+            subtasks: [
+              "High-resolution SLA prototype fabrication",
+              "Snap-fit deflection & insertion force test",
+              "Physical ergonomic handling validation",
+            ],
           },
         ],
       },
       {
-        stageName: "4. Brand Guidelines Manual & Handoff",
-        roleName: "Designer",
-        hrsPerPerson: 20,
+        stageName: "K — Karma Delivery (DFM Tooling & Production Handoff)",
+        roleName: "Engineer",
+        hrsPerPerson: 40,
         numPeople: 1,
-        hourlyRate: 1500,
+        hourlyRate: 2200,
         tasks: [
           {
-            name: "Comprehensive Brand Guidelines PDF (30+ Pages)",
-            description: "Complete brand rules book for internal and external stakeholders",
-            estimatedHours: 15,
+            name: "DFM Moldflow Simulation & Tooling Vendor Sign-off",
+            description: "Simulate injection gate locations, sink mark mitigation, weld line positions, and cooling channels",
+            estimatedHours: 20,
             priority: "P1",
-            subtasks: ["Compile logo usage & misuse rules", "Document color formulas (HEX, RGB, CMYK, Pantone)", "Typography hierarchy & layout grids"],
+            subtasks: [
+              "Moldflow analysis & gate location optimization",
+              "Tooling supplier technical review",
+              "Draft angle & wall thickness final audit",
+            ],
           },
           {
-            name: "Final Master Asset Export (SVG, EPS, PNG, PDF)",
-            description: "Organized folder structure with all production assets",
-            estimatedHours: 5,
+            name: "Production 2D Drawings (GD&T) & Final STEP Package",
+            description: "Draft 2D technical drawings with GD&T tolerances, export STEP/IGES production packages, and FAI guidelines",
+            estimatedHours: 20,
             priority: "P1",
-            subtasks: ["Batch export vector formats", "Generate high-res social media kit", "Upload to Asset Library & issue handover"],
+            subtasks: [
+              "2D technical drawing package with GD&T datum callouts",
+              "Master STEP AP214 / IGES archive build",
+              "First Article Inspection (FAI) quality checklist",
+            ],
           },
         ],
       },
     ],
   },
 
-  // ── 3. INDUSTRIAL & PHYSICAL HARDWARE DESIGN MASTER TEMPLATE ──
+  // ─────────────────────────────────────────────────────────────────────────────
+  // 2. DIGITAL DESIGN — deMONK M.O.N.K. MASTER BLUEPRINT
+  // ─────────────────────────────────────────────────────────────────────────────
   {
-    id: "tpl-industrial-master",
-    name: "Industrial Design & 3D Hardware Prototyping Master Template",
-    serviceType: "INDUSTRIAL_DESIGN",
-    description: "End-to-end physical product design, SolidWorks CAD, rapid prototyping, CMF, and tooling DFM",
+    id: "tpl-digital-monk",
+    name: "Digital Design M.O.N.K. Framework",
+    serviceType: "WEBSITE_DESIGN",
+    discipline: "DIGITAL_DESIGN",
+    description: "End-to-end digital product design, UX research, Figma design systems, interaction modeling, and web/app handoff",
     defaultMarginPct: 25,
     defaultCommissionPct: 5,
     defaultBufferPct: 10,
     stages: [
       {
-        stageName: "0. BD Engineering Scoping & Architecture (Pre-Project)",
+        stageName: "M — Mindful Discovery (UX Research & User Understanding)",
         roleName: "Director",
-        hrsPerPerson: 10,
+        hrsPerPerson: 18,
         numPeople: 1,
         hourlyRate: 2500,
         isPreTask: true,
         tasks: [
           {
-            name: "Technical Architecture & Component Enclosure Brief",
-            description: "Review PCB dimensions, battery specs, thermal limits, and waterproofing targets",
-            estimatedHours: 5,
+            name: "Stakeholder Alignment & User Journey Mapping",
+            description: "Define business metrics, Jobs-to-be-Done (JTBD), user empathy maps, and core pain points",
+            estimatedHours: 10,
             priority: "P1",
-            subtasks: ["Review internal electronics STEP files", "Establish enclosure volume envelope", "Identify fabrication constraints (Injection vs CNC)"],
+            subtasks: [
+              "Conduct stakeholder requirements workshop",
+              "Map end-to-end customer journey & pain points",
+              "Define product success KPIs (LTV, conversion, drop-off)",
+            ],
           },
           {
-            name: "SOW Scope & Prototyping Budget Lock",
-            description: "Define prototype sample count, vendor handling, and tooling DFM scope",
-            estimatedHours: 5,
-            priority: "P1",
-            subtasks: ["Itemize prototype milestones", "Calculate vendor PO allowances", "Execute SOW contract"],
+            name: "Competitive Interaction Audit & Analytics Baseline",
+            description: "Audit top benchmark products, analyze conversion funnels, and identify interaction opportunities",
+            estimatedHours: 8,
+            priority: "P2",
+            subtasks: [
+              "Competitor UX/UI interaction benchmark",
+              "Baseline analytics & conversion funnel analysis",
+              "Identify UX friction points and whitespace",
+            ],
           },
         ],
       },
       {
-        stageName: "1. Industrial Concept Ideation & Ergonomics",
-        roleName: "Designer",
-        hrsPerPerson: 30,
+        stageName: "O — Organized Definition (Information Architecture & Wireframing)",
+        roleName: "Project Manager",
+        hrsPerPerson: 25,
         numPeople: 1,
-        hourlyRate: 1800,
+        hourlyRate: 2000,
         tasks: [
           {
-            name: "Form Exploration & 3D Sketches",
-            description: "Digital sketching exploring form factor, human factors, and aesthetic styling",
-            estimatedHours: 18,
-            priority: "P1",
-            subtasks: ["Sketch 4 distinct form directions", "Evaluate grip ergonomics & button placement", "Render 2D concept presentation boards"],
-          },
-          {
-            name: "Concept Selection & Client Review",
-            description: "Present design directions and select winning form for 3D modeling",
+            name: "Information Architecture & User Flow Optimization",
+            description: "Construct navigation sitemaps, reduce click-depth, and optimize primary onboarding & checkout flows",
             estimatedHours: 12,
             priority: "P1",
-            subtasks: ["Conduct client design review", "Lock aesthetic concept", "Document dimensional constraints"],
+            subtasks: [
+              "Sitemap structure & navigation hierarchy",
+              "Core user flow diagrams (Onboarding, Actions, Settings)",
+              "Edge-case state mapping (Empty, Error, Loading)",
+            ],
+          },
+          {
+            name: "Low-Fidelity Responsive Layout Wireframing",
+            description: "Draft structural layout wireframes across mobile, tablet, and desktop breakpoints",
+            estimatedHours: 13,
+            priority: "P1",
+            subtasks: [
+              "Desktop responsive structural wireframes",
+              "Mobile-first responsive flow wireframes",
+              "Stakeholder wireframe walkthrough & approval",
+            ],
           },
         ],
       },
       {
-        stageName: "2. Parametric & Surface 3D CAD (SolidWorks)",
+        stageName: "N — Nonconformist Design (Design System & High-Fi Prototyping)",
         roleName: "Designer",
-        hrsPerPerson: 50,
-        numPeople: 1,
-        hourlyRate: 1800,
+        hrsPerPerson: 65,
+        numPeople: 2,
+        hourlyRate: 1600,
         tasks: [
           {
-            name: "SolidWorks Parametric Surface CAD",
-            description: "Class-A surfacing with draft angles, parting lines, and wall thickness",
+            name: "Figma Design Tokens & Semantic Component Library",
+            description: "Build auto-layout component library, typography scales, light/dark tokens, and WCAG AAA accessibility",
             estimatedHours: 30,
             priority: "P1",
-            subtasks: ["Model outer cosmetic surfaces", "Ensure uniform 2.2mm wall thickness", "Incorporate 1.5° draft angles for tooling"],
+            subtasks: [
+              "Semantic color tokens & typography scale",
+              "Core UI component variants (Buttons, Modals, Forms, Tables)",
+              "WCAG 2.1 AAA color contrast & focus state compliance",
+            ],
           },
           {
-            name: "Internal Ribs, Screw Bosses & Snap-Fit Engineering",
-            description: "Mechanical fastening and PCB mounting bosses",
-            estimatedHours: 20,
+            name: "High-Fidelity UI Screens & Interactive Micro-Interactions",
+            description: "Production UI designs for all screens with click-through prototypes and micro-animation specs",
+            estimatedHours: 25,
             priority: "P1",
-            subtasks: ["Design screw bosses & snap-fits", "Check PCB clearance & component collision", "Verify assembly/disassembly serviceability"],
+            subtasks: [
+              "Desktop & mobile high-fidelity UI artboards",
+              "Interactive Figma/Framer prototype flows",
+              "Micro-interaction & transition curves (cubic-bezier)",
+            ],
+          },
+          {
+            name: "Usability Testing & UX Refinement Iterations",
+            description: "Conduct 5 moderated user testing sessions, calculate System Usability Scale (SUS), and implement fixes",
+            estimatedHours: 10,
+            priority: "P2",
+            subtasks: [
+              "Conduct 5 moderated user usability tests",
+              "Synthesize SUS usability score & issue severity",
+              "Refine prototype based on user feedback",
+            ],
           },
         ],
       },
       {
-        stageName: "3. Rapid Prototyping & Physical Fit Validation",
+        stageName: "K — Karma Delivery (Engineering Handoff & Launch QA)",
+        roleName: "Engineer",
+        hrsPerPerson: 40,
+        numPeople: 1,
+        hourlyRate: 2000,
+        tasks: [
+          {
+            name: "Developer Handoff Specs & Storybook Token Parity",
+            description: "Export clean Tailwind CSS config, CSS tokens, React component specifications, and SVG icon suite",
+            estimatedHours: 20,
+            priority: "P1",
+            subtasks: [
+              "Tailwind token & CSS variable mapping",
+              "Design handoff walkthrough with engineering",
+              "Export optimized SVG icon & illustration package",
+            ],
+          },
+          {
+            name: "Design QA, Responsive Staging Audit & Lighthouse Check",
+            description: "Perform visual QA on staging build, verify responsive breakpoints, and optimize Core Web Vitals",
+            estimatedHours: 20,
+            priority: "P1",
+            subtasks: [
+              "Staging UI visual bug audit & cross-browser check",
+              "Accessibility & keyboard navigation verification",
+              "Lighthouse Core Web Vitals & speed optimization",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // 3. BRAND DESIGN — deMONK M.O.N.K. MASTER BLUEPRINT
+  // ─────────────────────────────────────────────────────────────────────────────
+  {
+    id: "tpl-brand-monk",
+    name: "Brand Design M.O.N.K. Framework",
+    serviceType: "BRAND_IDENTITY",
+    discipline: "BRAND_DESIGN",
+    description: "Holistic brand positioning, verbal identity, golden-ratio logomark, packaging structural dielines, and master brand book",
+    defaultMarginPct: 25,
+    defaultCommissionPct: 5,
+    defaultBufferPct: 10,
+    stages: [
+      {
+        stageName: "M — Mindful Discovery (Brand Origin & Semiotics Audit)",
+        roleName: "Director",
+        hrsPerPerson: 16,
+        numPeople: 1,
+        hourlyRate: 2500,
+        isPreTask: true,
+        tasks: [
+          {
+            name: "Brand Discovery, Semiotics Audit & Audience Ethnography",
+            description: "Deep-dive founder narrative, cultural semiotics, audience psychographics, and competitor visual mapping",
+            estimatedHours: 8,
+            priority: "P1",
+            subtasks: [
+              "Founder vision & brand intake discovery workshop",
+              "Competitor visual semiotics & whitespace matrix",
+              "Target demographic psychographic profile",
+            ],
+          },
+          {
+            name: "Market Positioning & Category Disruption Research",
+            description: "Map brand positioning quadrants, brand archetype, and tone of voice opportunity space",
+            estimatedHours: 8,
+            priority: "P1",
+            subtasks: [
+              "Category positioning quadrant mapping",
+              "Brand archetype definition (Outlaw, Creator, Sage)",
+              "Tone of voice spectrum & communication whitespace",
+            ],
+          },
+        ],
+      },
+      {
+        stageName: "O — Organized Definition (Strategy, Manifesto & Nomenclature)",
+        roleName: "Project Manager",
+        hrsPerPerson: 20,
+        numPeople: 1,
+        hourlyRate: 2000,
+        tasks: [
+          {
+            name: "Brand Strategy, Core Manifesto & Verbal Identity",
+            description: "Draft core brand manifesto, mission/vision statements, value pillars, and taglines",
+            estimatedHours: 10,
+            priority: "P1",
+            subtasks: [
+              "Brand manifesto & origin story drafting",
+              "Core value pillars & mission/vision formulation",
+              "Tagline & messaging framework development",
+            ],
+          },
+          {
+            name: "Brand Nomenclature & Naming Architecture",
+            description: "Create proprietary brand names, phonetic vetting, linguistic checks, and trademark screening",
+            estimatedHours: 10,
+            priority: "P2",
+            subtasks: [
+              "Nomenclature ideation (Coined, Associative, Descriptive)",
+              "Phonetic vetting & global pronunciation check",
+              "Preliminary trademark class pre-clearance",
+            ],
+          },
+        ],
+      },
+      {
+        stageName: "N — Nonconformist Design (Logo, Visual System & Packaging)",
+        roleName: "Designer",
+        hrsPerPerson: 55,
+        numPeople: 2,
+        hourlyRate: 1600,
+        tasks: [
+          {
+            name: "Bespoke Vector Logomark & Monogram Exploration",
+            description: "Develop golden-ratio vector mark concepts, responsive favicon variations, and monochrome lockups",
+            estimatedHours: 25,
+            priority: "P1",
+            subtasks: [
+              "3 distinct creative logo direction explorations",
+              "Golden ratio grid construction & vector precision",
+              "Responsive lockups (Horizontal, Stacked, Icon-only)",
+            ],
+          },
+          {
+            name: "Color Palette, Custom Typography & Vector Patterns",
+            description: "Formulate Pantone coated/uncoated palette, bespoke typography pairing, and generative pattern motifs",
+            estimatedHours: 15,
+            priority: "P1",
+            subtasks: [
+              "Pantone/CMYK/RGB/HEX color system formula",
+              "Editorial typography hierarchy & pairing guide",
+              "Seamless geometric packaging pattern suite",
+            ],
+          },
+          {
+            name: "Structural Packaging Design & Tactile Dielines",
+            description: "Engineer packaging box dielines, foil/emboss specs, unboxing rituals, and 3D mockup renders",
+            estimatedHours: 15,
+            priority: "P1",
+            subtasks: [
+              "Packaging structural dieline drafting",
+              "Print finish specifications (Spot UV, Foil, Emboss)",
+              "3D packaging renders & unboxing experience mapping",
+            ],
+          },
+        ],
+      },
+      {
+        stageName: "K — Karma Delivery (Brand Manual & Vector Asset Vault)",
         roleName: "Designer",
         hrsPerPerson: 35,
         numPeople: 1,
         hourlyRate: 1800,
         tasks: [
           {
-            name: "SLA / SLS 3D Print Preparation & Vendor PO",
-            description: "Generate high-res STL files and issue vendor purchase orders",
+            name: "Master Brand Identity Guidelines Book (50+ Pages)",
+            description: "Produce comprehensive brand manual covering logo usage, color codes, typography rules, and collateral kits",
+            estimatedHours: 20,
+            priority: "P1",
+            subtasks: [
+              "Logo clearspace, sizing, and do/don't violation rules",
+              "Social media kit, stationery suite, and deck templates",
+              "Export digital PDF brand guidelines book",
+            ],
+          },
+          {
+            name: "Print-Ready Production Vector Asset Vault & Handoff",
+            description: "Package high-resolution print vector files (EPS, AI, SVG, PDF), color profiles, and printer sign-offs",
             estimatedHours: 15,
             priority: "P1",
-            subtasks: ["Export 50-micron STL files", "Issue ProtoLabs vendor PO", "Inspect received prototype casing"],
-          },
-          {
-            name: "Physical Assembly & Tolerance QC Check",
-            description: "Fit-test physical PCB, battery, buttons, and optical lenses inside prototype",
-            estimatedHours: 20,
-            priority: "P1",
-            subtasks: ["Assemble hardware prototype", "Test button tactility & travel distance", "Document CAD adjustment list"],
-          },
-        ],
-      },
-      {
-        stageName: "4. Tooling DFM & 2D Engineering Drawings",
-        roleName: "Engineer",
-        hrsPerPerson: 40,
-        numPeople: 1,
-        hourlyRate: 1800,
-        tasks: [
-          {
-            name: "DFM Optimization for Injection Tooling",
-            description: "Refine sink marks, gate locations, and ejection pin locations with mould maker",
-            estimatedHours: 20,
-            priority: "P1",
-            subtasks: ["Run Moldflow simulation check", "Optimize core & cavity parting surfaces", "Refine textured EDM finish specifications"],
-          },
-          {
-            name: "Production 2D Drawings & CMF Specification Book",
-            description: "Dimensioned 2D drawings with GD&T tolerances and RAL/Pantone color callouts",
-            estimatedHours: 20,
-            priority: "P1",
-            subtasks: ["Generate 2D PDF drawings with ISO tolerances", "Create CMF specification callout sheet", "Package STEP files for manufacturing handoff"],
+            subtasks: [
+              "Organize master vector asset archive (AI, EPS, SVG, PNG)",
+              "Pre-press color profile proofing (FOGRA39 / GRACoL)",
+              "Final client asset delivery vault & archive sign-off",
+            ],
           },
         ],
       },
     ],
   },
 ]
+
+export function getMonkBlueprintForService(serviceType: string): MasterProjectTemplate {
+  const norm = (serviceType || "").toUpperCase()
+  if (
+    norm.includes("PRODUCT") ||
+    norm.includes("INDUSTRIAL") ||
+    norm.includes("HARDWARE") ||
+    norm.includes("CAD") ||
+    norm.includes("CMF")
+  ) {
+    return MASTER_TEMPLATES[0] // Product Design M.O.N.K.
+  }
+  if (
+    norm.includes("BRAND") ||
+    norm.includes("IDENTITY") ||
+    norm.includes("PACKAGING") ||
+    norm.includes("COLLATERAL")
+  ) {
+    return MASTER_TEMPLATES[2] // Brand Design M.O.N.K.
+  }
+  return MASTER_TEMPLATES[1] // Digital Design M.O.N.K. (Default)
+}

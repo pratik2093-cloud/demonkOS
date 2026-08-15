@@ -246,20 +246,20 @@ export async function runDeepSystemQA() {
   assert("Retainer Engine", "Retainer Rollover Calculation", rollover === 20, `20.0 hours rolled over to next cycle`, `Mismatch: ${rollover}`, t14)
 
   // ─────────────────────────────────────────────────────────────────────────
-  // 10. MASTER DISCIPLINE BLUEPRINTS & BD PRE-TASKS
+  // 10. MASTER DISCIPLINE BLUEPRINTS & deMONK M.O.N.K. PROCESS
   // ─────────────────────────────────────────────────────────────────────────
-  console.log("\n--- 10. Master Discipline Blueprints & Pre-Tasks ---")
+  console.log("\n--- 10. Master Discipline Blueprints & M.O.N.K. Process ---")
   const t15 = Date.now()
-  const webTpl = MASTER_TEMPLATES[0]
-  assert("Templates", "13-Stage Web UI/UX Blueprint", webTpl.stages.length >= 7 && webTpl.stages[0].isPreTask === true, `${webTpl.stages.length} stages with BD/PM pre-tasks`, `Missing pre-tasks`, t15)
+  const prodTpl = MASTER_TEMPLATES[0]
+  assert("Templates", "Product Design M.O.N.K. Blueprint", prodTpl.stages.length === 4 && prodTpl.stages[0].stageName.includes("Mindful Discovery"), `4 M.O.N.K. stages with hardware DFM & CAD tasks`, `M.O.N.K. stages mismatch`, t15)
 
   const t16 = Date.now()
-  const brandTpl = MASTER_TEMPLATES[1]
-  assert("Templates", "Brand Identity Master Blueprint", brandTpl.stages.length >= 5 && brandTpl.stages[0].isPreTask === true, `${brandTpl.stages.length} stages with BD/PM pre-tasks`, `Missing pre-tasks`, t16)
+  const digTpl = MASTER_TEMPLATES[1]
+  assert("Templates", "Digital Design M.O.N.K. Blueprint", digTpl.stages.length === 4 && digTpl.stages[0].stageName.includes("Mindful Discovery"), `4 M.O.N.K. stages with UX & Figma system tasks`, `M.O.N.K. stages mismatch`, t16)
 
   const t17 = Date.now()
-  const hwTpl = MASTER_TEMPLATES[2]
-  assert("Templates", "Industrial Hardware CAD Blueprint", hwTpl.stages.length >= 5 && hwTpl.stages[0].isPreTask === true, `${hwTpl.stages.length} stages with BD/PM pre-tasks`, `Missing pre-tasks`, t17)
+  const brandTpl = MASTER_TEMPLATES[2]
+  assert("Templates", "Brand Design M.O.N.K. Blueprint", brandTpl.stages.length === 4 && brandTpl.stages[0].stageName.includes("Mindful Discovery"), `4 M.O.N.K. stages with Semiotics & Vector Logo tasks`, `M.O.N.K. stages mismatch`, t17)
 
   // ─────────────────────────────────────────────────────────────────────────
   // 11. SEQUENTIAL BD & DEAL-FLOW CMS ENGINE

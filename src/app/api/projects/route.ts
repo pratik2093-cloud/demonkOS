@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { calculateFullProject } from "@/lib/pricing"
+import { getMonkBlueprintForService } from "@/lib/templates"
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient()
@@ -18,6 +19,19 @@ export async function POST(req: NextRequest) {
   const { spawnedFromTemplateId } = body
 
   if (!name?.trim()) return NextResponse.json({ error: "Project name required" }, { status: 400 })
+
+  // ── If no custom stages provided, default to official deMONK M.O.N.K. Framework Blueprint ──
+  if (!stages || stages.length === 0) {
+    const monkBlueprint = getMonkBlueprintForService(serviceType)
+    stages = monkBlueprint.stages.map((s) => ({
+      stageName: s.stageName,
+      roleName: s.roleName,
+      hrsPerPerson: s.hrsPerPerson,
+      numPeople: s.numPeople,
+      hourlyRate: s.hourlyRate,
+      tasks: s.tasks,
+    }))
+  }
 
   // ── Template spawn: copy stages from master template ────────────
   if (spawnedFromTemplateId) {
@@ -77,7 +91,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: projErr.message }, { status: 500 })
   }
 
-  // Insert stages
+  // Insert stages and their specialized non-repetitive tasks
   if (stages?.length) {
     const stageRows = stages.map((s: any, i: number) => ({
       id:                  crypto.randomUUID(),
@@ -95,6 +109,46 @@ export async function POST(req: NextRequest) {
     }))
     const { error: stageErr } = await supabase.from("project_stages").insert(stageRows)
     if (stageErr) console.error("Stage insert error:", stageErr)
+
+    // Insert discipline-specific tasks and subtasks for each M.O.N.K. stage
+    for (let i = 0; i < stages.length; i++) {
+      const s = stages[i]
+      const stageRowId = stageRows[i]?.id
+      if (s.tasks && s.tasks.length > 0 && stageRowId) {
+        for (let j = 0; j < s.tasks.length; j++) {
+          const t = s.tasks[j]
+          const taskId = crypto.randomUUID()
+          await supabase.from("tasks").insert({
+            id: taskId,
+            project_id: project.id,
+            stage_id: stageRowId,
+            name: t.name,
+            description: t.description || "",
+            status: "TODO",
+            priority: t.priority || "P2",
+            estimated_hours: t.estimatedHours || 8,
+            sort_order: j,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          if (t.subtasks && t.subtasks.length > 0) {
+            for (let k = 0; k < t.subtasks.length; k++) {
+              await supabase.from("subtasks").insert({
+                id: crypto.randomUUID(),
+                task_id: taskId,
+                project_id: project.id,
+                name: t.subtasks[k],
+                status: "TODO",
+                estimated_hours: 2,
+                sort_order: k,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              })
+            }
+          }
+        }
+      }
+    }
   }
 
   // Record audit log for project creation
