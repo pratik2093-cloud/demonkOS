@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,6 +9,8 @@ import {
   DEFAULT_TEAM_RESOURCES,
   TeamMemberResource,
   WeekAllocation,
+  getTeamResources,
+  reconcileTeamMembers,
 } from "@/lib/resources_store"
 import {
   Calendar,
@@ -21,11 +24,30 @@ import {
   Activity,
   ArrowRight,
   ShieldAlert,
+  Plus,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-export function ResourceHeatmapView() {
-  const [resources, setResources] = useState<TeamMemberResource[]>(DEFAULT_TEAM_RESOURCES)
+interface ResourceHeatmapViewProps {
+  members?: any[]
+  projects?: any[]
+  tasks?: any[]
+}
+
+export function ResourceHeatmapView({ members = [], projects = [], tasks = [] }: ResourceHeatmapViewProps) {
+  const [resources, setResources] = useState<TeamMemberResource[]>(() => {
+    if (members && members.length > 0) {
+      return reconcileTeamMembers(members)
+    }
+    return getTeamResources()
+  })
+
+  useEffect(() => {
+    if (members && members.length > 0) {
+      setResources(reconcileTeamMembers(members))
+    }
+  }, [members])
+
   const [selectedMember, setSelectedMember] = useState<TeamMemberResource | null>(null)
   const [selectedWeekIndex, setSelectedWeekIndex] = useState<number | null>(null)
 
@@ -35,7 +57,7 @@ export function ResourceHeatmapView() {
     (sum, r) => sum + (r.weeklyAllocations[0]?.allocatedHours || 0),
     0
   )
-  const studioUtilization = Math.round((week1Allocated / totalCapacity) * 100)
+  const studioUtilization = totalCapacity > 0 ? Math.round((week1Allocated / totalCapacity) * 100) : 0
   
   const overAllocatedCount = resources.filter(r =>
     r.weeklyAllocations.some((w: WeekAllocation) => w.allocatedHours > 40)
@@ -90,7 +112,7 @@ export function ResourceHeatmapView() {
             <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
               <Calendar className="h-4 w-4 text-primary" /> 4-Week Bandwidth &amp; Capacity Heatmap
             </CardTitle>
-            <CardDescription>Click any cell to inspect breakdown or rebalance project allocations</CardDescription>
+            <CardDescription>Coordinated with live studio team roster and assigned deliverables</CardDescription>
           </div>
           {/* Legend */}
           <div className="flex items-center gap-3 text-[10px] font-mono">
@@ -98,171 +120,131 @@ export function ResourceHeatmapView() {
               <span className="h-2 w-2 rounded-full bg-emerald-400"></span> &lt;80% Optimal
             </span>
             <span className="flex items-center gap-1 text-amber-400">
-              <span className="h-2 w-2 rounded-full bg-amber-400"></span> 80-100% Near-Cap
+              <span className="h-2 w-2 rounded-full bg-amber-400"></span> 80-100% Full
             </span>
             <span className="flex items-center gap-1 text-destructive font-bold">
-              <span className="h-2 w-2 rounded-full bg-destructive"></span> &gt;100% Over-Allocated
+              <span className="h-2 w-2 rounded-full bg-destructive animate-pulse"></span> &gt;100% Over-allocated
             </span>
           </div>
         </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-slate-800 bg-slate-950/50 text-muted-foreground">
-                  <th className="px-4 py-3 text-left font-medium">Team Member</th>
-                  <th className="px-4 py-3 text-left font-medium">Department</th>
-                  <th className="px-4 py-3 text-center font-medium">Week 1 (Aug 18-24)</th>
-                  <th className="px-4 py-3 text-center font-medium">Week 2 (Aug 25-31)</th>
-                  <th className="px-4 py-3 text-center font-medium">Week 3 (Sep 01-07)</th>
-                  <th className="px-4 py-3 text-center font-medium">Week 4 (Sep 08-14)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {resources.map(member => (
-                  <tr key={member.id} className="hover:bg-slate-800/30 transition-colors">
-                    {/* Member Profile */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                          {member.name.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <p className="font-bold text-foreground">{member.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{member.role}</p>
-                        </div>
+
+        <CardContent className="p-0 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-slate-800 bg-slate-950/60">
+                <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Team Member</th>
+                <th className="text-left px-3 py-3 font-semibold text-muted-foreground">Role</th>
+                <th className="text-center px-3 py-3 font-semibold text-muted-foreground">Week 1 (Aug 18-24)</th>
+                <th className="text-center px-3 py-3 font-semibold text-muted-foreground">Week 2 (Aug 25-31)</th>
+                <th className="text-center px-3 py-3 font-semibold text-muted-foreground">Week 3 (Sep 01-07)</th>
+                <th className="text-center px-3 py-3 font-semibold text-muted-foreground">Week 4 (Sep 08-14)</th>
+                <th className="text-right px-4 py-3 font-semibold text-muted-foreground">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/60">
+              {resources.map(member => (
+                <tr key={member.id} className="hover:bg-slate-850/50 transition-colors">
+                  {/* Name */}
+                  <td className="px-4 py-3 font-medium">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-xs uppercase shrink-0">
+                        {member.name.charAt(0)}
                       </div>
-                    </td>
-
-                    {/* Department */}
-                    <td className="px-4 py-3">
-                      <Badge variant="outline" className="text-[10px]">
-                        {member.department}
-                      </Badge>
-                    </td>
-
-                    {/* 4 Weekly Cells */}
-                    {member.weeklyAllocations.map((week: WeekAllocation, wIdx: number) => {
-                      const isOver = week.allocatedHours > 40
-                      const isNear = week.allocatedHours >= 32 && week.allocatedHours <= 40
-                      const isSelected =
-                        selectedMember?.id === member.id && selectedWeekIndex === wIdx
-
-                      return (
-                        <td key={wIdx} className="px-4 py-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleCellClick(member, wIdx)}
-                            className={cn(
-                              "w-full py-2 px-3 rounded-xl border font-mono text-xs font-bold transition-all flex flex-col items-center justify-center gap-0.5",
-                              isOver
-                                ? "bg-destructive/15 text-destructive border-destructive/40 shadow-sm animate-pulse"
-                                : isNear
-                                ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                                : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-                              isSelected && "ring-2 ring-primary"
-                            )}
-                          >
-                            <span>{week.allocatedHours} hrs / 40h</span>
-                            <span className="text-[10px] font-normal opacity-80">
-                              {week.utilizationPct}% cap
-                            </span>
-                          </button>
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* SELECTED WEEK PROJECT BREAKDOWN DRAWER */}
-      {selectedMember && selectedWeekIndex !== null && (
-        <Card className="border-primary/40 bg-slate-900/90 shadow-xl animate-scale-in">
-          <CardHeader className="pb-3 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                <Layers className="h-4 w-4 text-primary" />
-                {selectedMember.name} • {selectedMember.weeklyAllocations[selectedWeekIndex].weekLabel} Breakdown
-              </CardTitle>
-              <CardDescription>
-                Allocated: {selectedMember.weeklyAllocations[selectedWeekIndex].allocatedHours} hours across {selectedMember.weeklyAllocations[selectedWeekIndex].projects.length} project commitments
-              </CardDescription>
-            </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setSelectedMember(null)
-                setSelectedWeekIndex(null)
-              }}
-              className="text-xs text-muted-foreground"
-            >
-              Close Details
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {selectedMember.weeklyAllocations[selectedWeekIndex].projects.map((proj: any, idx: number) => (
-                <div key={idx} className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground">{proj.projectName}</span>
-                    <Badge className="bg-primary/20 text-primary border-primary/30 font-mono text-[10px]">
-                      {proj.hours} hrs
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">Role: {proj.role}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* REAL-TIME WORKLOAD & RUNNING STOPWATCHES */}
-      <Card className="border-slate-800 bg-slate-900/70 shadow-lg">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-            <Activity className="h-4 w-4 text-emerald-400" /> Live Real-Time Studio Activity &amp; Active Timers
-          </CardTitle>
-          <CardDescription>Real-time tasks currently being logged by the team</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {resources.map(member => {
-              if (!member.activeTask) return null
-              return (
-                <div
-                  key={member.id}
-                  className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="space-y-1 truncate">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-foreground">{member.name}</span>
-                      {member.activeTask.isTimerRunning && (
-                        <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-mono font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span> Live Timer Active
-                        </span>
-                      )}
+                      <div>
+                        <Link href={`/dashboard/team/${member.id}`} className="font-bold text-foreground hover:text-primary hover:underline transition-colors block">
+                          {member.name}
+                        </Link>
+                        <span className="text-[10px] text-muted-foreground">{member.email || "deMONK Studio Member"}</span>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-muted-foreground truncate">
-                      Task: <span className="text-slate-200 font-medium">{member.activeTask.taskName}</span> ({member.activeTask.projectName})
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="font-mono text-primary font-bold">
-                      {Math.floor(member.activeTask.timerSeconds / 3600)}h {Math.floor((member.activeTask.timerSeconds % 3600) / 60)}m
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                  </td>
+
+                  {/* Role */}
+                  <td className="px-3 py-3">
+                    <Badge variant="outline" className="text-[9px] font-mono border-slate-700">
+                      {member.role}
+                    </Badge>
+                  </td>
+
+                  {/* 4 Weekly Allocation Cells */}
+                  {member.weeklyAllocations.map((week, wIdx) => {
+                    const pct = week.utilizationPct
+                    const isOver = week.allocatedHours > 40
+
+                    let bgClass = "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                    if (pct >= 80 && pct <= 100) {
+                      bgClass = "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                    } else if (pct > 100) {
+                      bgClass = "bg-destructive/20 text-destructive border-destructive/40 font-bold animate-pulse"
+                    }
+
+                    return (
+                      <td key={wIdx} className="px-3 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleCellClick(member, wIdx)}
+                          className={cn(
+                            "w-full max-w-[110px] mx-auto py-1.5 px-2 rounded-lg border text-xs font-mono transition-transform hover:scale-105 shadow-sm block text-center",
+                            bgClass
+                          )}
+                        >
+                          <span className="block font-bold">{week.allocatedHours}h / 40h</span>
+                          <span className="text-[9px] opacity-80">{pct}% util</span>
+                        </button>
+                      </td>
+                    )
+                  })}
+
+                  {/* Actions */}
+                  <td className="px-4 py-3 text-right">
+                    <Link href={`/dashboard/team/${member.id}`}>
+                      <Button size="sm" variant="ghost" className="h-7 text-[10px] px-2 text-primary hover:bg-slate-800">
+                        Profile &amp; Skills <ArrowRight className="h-3 w-3 ml-1" />
+                      </Button>
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </CardContent>
       </Card>
+
+      {/* ── DETAIL MODAL FOR SELECTED CELL ── */}
+      {selectedMember && selectedWeekIndex !== null && (
+        <div className="p-4 rounded-2xl bg-slate-900 border border-primary/40 shadow-xl space-y-3 animate-scale-in">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <div>
+              <h3 className="text-xs font-bold text-foreground flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-primary" /> Allocation Breakdown: {selectedMember.name}
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                {selectedMember.weeklyAllocations[selectedWeekIndex].weekLabel} · Total Committed:{" "}
+                <span className="font-mono text-primary font-bold">
+                  {selectedMember.weeklyAllocations[selectedWeekIndex].allocatedHours}h / 40h
+                </span>
+              </p>
+            </div>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setSelectedMember(null)}>
+              Close
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {selectedMember.weeklyAllocations[selectedWeekIndex].projects.map((proj, idx) => (
+              <div key={idx} className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-xs">
+                <div>
+                  <span className="font-bold text-foreground block">{proj.projectName}</span>
+                  <span className="text-[10px] text-muted-foreground">{proj.role}</span>
+                </div>
+                <Badge className="bg-primary/20 text-primary border-primary/30 font-mono text-[10px]">
+                  {proj.hours} hrs
+                </Badge>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

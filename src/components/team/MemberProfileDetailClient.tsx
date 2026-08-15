@@ -42,9 +42,10 @@ import { cn } from "@/lib/utils"
 interface Props {
   initialProfile: TeamMemberDetailedProfile
   currentRole: string
+  timelogs?: any[]
 }
 
-export function MemberProfileDetailClient({ initialProfile, currentRole }: Props) {
+export function MemberProfileDetailClient({ initialProfile, currentRole, timelogs = [] }: Props) {
   const router = useRouter()
   const [profile, setProfile] = useState<TeamMemberDetailedProfile>(initialProfile)
   const [isSaving, setIsSaving] = useState(false)
@@ -391,9 +392,34 @@ export function MemberProfileDetailClient({ initialProfile, currentRole }: Props
                 </div>
               )}
 
-              <p className="text-muted-foreground text-[11px]">
-                Detailed historical timelogs and billable client hours can also be filtered on the main Time Log dashboard.
-              </p>
+              {timelogs && timelogs.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-800 bg-slate-950/60">
+                        <th className="text-left py-2 px-3 text-muted-foreground font-medium">Task</th>
+                        <th className="text-left py-2 px-3 text-muted-foreground font-medium">Project</th>
+                        <th className="text-left py-2 px-3 text-muted-foreground font-medium">Hours</th>
+                        <th className="text-left py-2 px-3 text-muted-foreground font-medium">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60">
+                      {timelogs.map((tl: any) => (
+                        <tr key={tl.id} className="hover:bg-slate-850/50">
+                          <td className="py-2.5 px-3 font-semibold text-foreground">{tl.tasks?.name || "Direct Log"}</td>
+                          <td className="py-2.5 px-3 text-muted-foreground">{tl.projects?.name || "Studio Project"}</td>
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary">{tl.hours_logged}h</td>
+                          <td className="py-2.5 px-3 text-muted-foreground">{new Date(tl.created_at).toLocaleDateString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-muted-foreground text-[11px]">
+                  No past timelogs recorded yet for this member. Detailed historical timelogs and billable client hours can also be filtered on the main Time Log dashboard.
+                </p>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

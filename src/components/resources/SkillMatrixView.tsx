@@ -27,13 +27,20 @@ import {
 } from "lucide-react"
 import { formatINR } from "@/lib/pricing"
 
-export function SkillMatrixView() {
+interface SkillMatrixViewProps {
+  members?: any[]
+  projects?: any[]
+}
+
+export function SkillMatrixView({ members = [], projects = [] }: SkillMatrixViewProps) {
   const [skillTaxonomy, setSkillTaxonomy] = useState<SkillCategory[]>(DEFAULT_SKILL_TAXONOMY)
   const [contractors, setContractors] = useState<ContractorProfile[]>(DEFAULT_CONTRACTORS)
   const [searchQuery, setSearchQuery] = useState("")
   const [activeCategory, setActiveCategory] = useState<string>("ALL")
   const [bookingContractor, setBookingContractor] = useState<ContractorProfile | null>(null)
-  const [selectedProjectId, setSelectedProjectId] = useState("Moksha Web Platform")
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(() => {
+    return projects[0]?.name || "Studio Project Delivery"
+  })
   const [isBooking, setIsBooking] = useState(false)
   const [bookedSuccess, setBookedSuccess] = useState<string | null>(null)
 
@@ -218,7 +225,10 @@ export function SkillMatrixView() {
                       <Button
                         size="sm"
                         disabled={!isAvailable}
-                        onClick={() => setBookingContractor(cnt)}
+                        onClick={() => {
+                          setSelectedProjectId(projects[0]?.name || "Studio Project Delivery")
+                          setBookingContractor(cnt)
+                        }}
                         className="h-7 text-[10px] font-semibold bg-primary hover:bg-primary/90 text-primary-foreground"
                       >
                         Book for Project
@@ -265,10 +275,19 @@ export function SkillMatrixView() {
                   onChange={e => setSelectedProjectId(e.target.value)}
                   className="w-full h-9 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs shadow-sm"
                 >
-                  <option value="Moksha Web Platform">Moksha Web Platform (UI/UX)</option>
-                  <option value="Apex Hardware CMF">Apex Hardware CMF (CAD &amp; Prototyping)</option>
-                  <option value="Komorebi Brand Identity">Komorebi Brand Identity (Branding)</option>
-                  <option value="Aura Brand Deck">Aura Brand Deck (Keynote)</option>
+                  {projects.length > 0 ? (
+                    projects.map(p => (
+                      <option key={p.id} value={p.name}>
+                        {p.name} ({p.service_type || "PROJECT"})
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="Moksha Web Platform">Moksha Web Platform (UI/UX)</option>
+                      <option value="Apex Hardware CMF">Apex Hardware CMF (CAD &amp; Prototyping)</option>
+                      <option value="Komorebi Brand Identity">Komorebi Brand Identity (Branding)</option>
+                    </>
+                  )}
                 </select>
               </div>
 

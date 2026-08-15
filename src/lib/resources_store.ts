@@ -442,6 +442,57 @@ export const DEFAULT_CONTRACTORS: ContractorProfile[] = [
 let memoryProfiles = [...DEFAULT_TEAM_PROFILES]
 let memoryContractors = [...DEFAULT_CONTRACTORS]
 
+export function reconcileTeamMembers(dbUsers: any[]): TeamMemberDetailedProfile[] {
+  if (!dbUsers || dbUsers.length === 0) return memoryProfiles
+
+  dbUsers.forEach(u => {
+    const existing = memoryProfiles.find(
+      p => p.id === u.id || p.email.toLowerCase() === (u.email || "").toLowerCase() || (u.supabase_id && p.id === u.supabase_id)
+    )
+
+    if (existing) {
+      existing.name = u.name || existing.name
+      existing.role = u.role || existing.role
+      existing.email = u.email || existing.email
+      existing.id = u.id // ensure matching DB id
+    } else {
+      const isDirector = u.role === "DIRECTOR"
+      const isPM = u.role === "PM"
+      const isEngineer = u.role === "ENGINEER"
+
+      const newProf: TeamMemberDetailedProfile = {
+        id: u.id,
+        name: u.name || "Studio Member",
+        role: u.role || "DESIGNER",
+        email: u.email || "",
+        phone: "+91 98000 11000",
+        location: "Mumbai / Bengaluru, IN",
+        bio: `Studio ${u.role || "Designer"} contributing to multi-disciplinary client deliverables at deMONK.`,
+        department: isDirector ? "LEADERSHIP" : isEngineer ? "HARDWARE" : "DIGITAL",
+        employmentType: "FULL_TIME",
+        hourlyRateINR: isDirector ? 3500 : isPM ? 2800 : 2000,
+        hourlyRateUSD: isDirector ? 45 : isPM ? 35 : 25,
+        weeklyCapacityHours: 40,
+        joinedDate: u.created_at ? u.created_at.split("T")[0] : "2024-01-01",
+        skills: [
+          { skillId: "sk-01", skillName: "Figma Design Systems & Tokens", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 4 },
+          { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 3 },
+          { skillId: "sk-05", skillName: "Strategic Brand Positioning", category: "BRAND_IDENTITY", rating: 4, verifiedProjectsCount: 2 },
+        ],
+        weeklyAllocations: [
+          { weekLabel: "Week 1 (Aug 18 - 24)", allocatedHours: 32, capacityHours: 40, utilizationPct: 80, projects: [{ projectName: "Studio Projects", hours: 32, role: "Core Execution" }] },
+          { weekLabel: "Week 2 (Aug 25 - 31)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
+          { weekLabel: "Week 3 (Sep 01 - 07)", allocatedHours: 35, capacityHours: 40, utilizationPct: 87.5, projects: [{ projectName: "Studio Projects", hours: 35, role: "Core Execution" }] },
+          { weekLabel: "Week 4 (Sep 08 - 14)", allocatedHours: 25, capacityHours: 40, utilizationPct: 62.5, projects: [{ projectName: "Studio Projects", hours: 25, role: "Core Execution" }] },
+        ],
+      }
+      memoryProfiles.push(newProf)
+    }
+  })
+
+  return memoryProfiles
+}
+
 export function getTeamProfiles(): TeamMemberDetailedProfile[] {
   return memoryProfiles
 }
@@ -451,10 +502,36 @@ export function getTeamResources(): TeamMemberDetailedProfile[] {
 }
 
 export function getMemberProfile(id: string): TeamMemberDetailedProfile | undefined {
-  return (
-    memoryProfiles.find(p => p.id === id || p.id.includes(id) || id.includes(p.id)) ||
-    memoryProfiles[0]
+  const found = memoryProfiles.find(
+    p => p.id === id || p.id.includes(id) || id.includes(p.id) || p.email.toLowerCase() === id.toLowerCase()
   )
+  if (found) return found
+
+  // If not found, synthesize and store
+  const synth: TeamMemberDetailedProfile = {
+    id,
+    name: "Studio Member",
+    role: "Designer",
+    email: "",
+    department: "DIGITAL",
+    employmentType: "FULL_TIME",
+    hourlyRateINR: 2000,
+    hourlyRateUSD: 25,
+    weeklyCapacityHours: 40,
+    joinedDate: "2024-01-01",
+    skills: [
+      { skillId: "sk-01", skillName: "Figma Design Systems & Tokens", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 3 },
+      { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 2 },
+    ],
+    weeklyAllocations: [
+      { weekLabel: "Week 1 (Aug 18 - 24)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
+      { weekLabel: "Week 2 (Aug 25 - 31)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
+      { weekLabel: "Week 3 (Sep 01 - 07)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
+      { weekLabel: "Week 4 (Sep 08 - 14)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
+    ],
+  }
+  memoryProfiles.push(synth)
+  return synth
 }
 
 export function updateMemberProfile(

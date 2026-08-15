@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { getMemberProfile, DEFAULT_TEAM_PROFILES } from "@/lib/resources_store"
+import { getMemberProfile, reconcileTeamMembers } from "@/lib/resources_store"
 import { MemberProfileDetailClient } from "@/components/team/MemberProfileDetailClient"
+
+export const dynamic = "force-dynamic"
+export const revalidate = 0
 
 type Params = Promise<{ id: string }>
 
@@ -11,57 +14,75 @@ export default async function MemberDetailPage({ params }: { params: Params }) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: userData } = await supabase
-    .from("users")
-    .select("role, name, id")
-    .eq("supabase_id", user.id)
-    .single()
+  const [
+    { data: currentUserData },
+    { data: dbUser },
+    { data: allUsers },
+    { data: userTasks },
+    { data: userTimelogs },
+  ] = await Promise.all([
+    supabase.from("users").select("role, name, id, supabase_id").or(`supabase_id.eq.${user.id},id.eq.${user.id}`).maybeSingle(),
+    supabase.from("users").select("*").or(`id.eq.${id},supabase_id.eq.${id}`).maybeSingle(),
+    supabase.from("users").select("id, name, role, email, avatar_url, supabase_id, created_at"),
+    supabase.from("tasks").select("id, name, status, estimated_hours, actual_hours, project_id, projects(name), project_stages(stage_name)"),
+    supabase.from("timelogs").select("id, hours_logged, description, created_at, tasks(name), projects(name)").order("created_at", { ascending: false }).limit(10),
+  ])
 
-  const currentRole = userData?.role ?? "DESIGNER"
+  const currentRole = currentUserData?.role ?? "DESIGNER"
+
+  if (allUsers) {
+    reconcileTeamMembers(allUsers)
+  }
 
   // Fetch or resolve member profile
   let profile = getMemberProfile(id)
 
-  if (!profile) {
-    // Try to find in Supabase users table
-    const { data: dbUser } = await supabase
-      .from("users")
-      .select("*")
-      .eq("id", id)
-      .single()
+  if (dbUser) {
+    const isDirector = dbUser.role === "DIRECTOR"
+    const isPM = dbUser.role === "PM"
+    const isEngineer = dbUser.role === "ENGINEER"
 
-    if (dbUser) {
-      profile = {
-        id: dbUser.id,
-        name: dbUser.name || "Studio Member",
-        role: dbUser.role || "Designer",
-        email: dbUser.email || "",
-        department: "DIGITAL",
-        employmentType: "FULL_TIME",
-        hourlyRateINR: 2000,
-        hourlyRateUSD: 25,
-        weeklyCapacityHours: 40,
-        joinedDate: dbUser.created_at?.split("T")[0] || "2024-01-01",
-        skills: [
-          { skillId: "sk-01", skillName: "Figma Design Systems & Tokens", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 5 },
-          { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 4 },
-        ],
-        weeklyAllocations: [
-          { weekLabel: "Week 1 (Aug 18 - 24)", allocatedHours: 35, capacityHours: 40, utilizationPct: 87.5, projects: [{ projectName: "Studio Projects", hours: 35, role: "Core Execution" }] },
-          { weekLabel: "Week 2 (Aug 25 - 31)", allocatedHours: 35, capacityHours: 40, utilizationPct: 87.5, projects: [{ projectName: "Studio Projects", hours: 35, role: "Core Execution" }] },
-          { weekLabel: "Week 3 (Sep 01 - 07)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Projects", hours: 30, role: "Core Execution" }] },
-          { weekLabel: "Week 4 (Sep 08 - 14)", allocatedHours: 25, capacityHours: 40, utilizationPct: 62.5, projects: [{ projectName: "Studio Projects", hours: 25, role: "Core Execution" }] },
-        ],
-      }
-    } else {
-      profile = DEFAULT_TEAM_PROFILES[0]
+    // Filter tasks assigned to this user
+    const assignedTasks = (userTasks || []).filter(
+      (t: any) => t.assigned_to === dbUser.id || t.assigned_to === dbUser.name || t.assigned_to === dbUser.email
+    )
+
+    const totalAssignedHours = assignedTasks.reduce((s: number, t: any) => s + Number(t.estimated_hours || 0), 0)
+
+    profile = {
+      ...profile,
+      id: dbUser.id,
+      name: dbUser.name || profile?.name || "Studio Member",
+      role: dbUser.role || profile?.role || "Designer",
+      email: dbUser.email || profile?.email || "",
+      department: isDirector ? "LEADERSHIP" : isEngineer ? "HARDWARE" : "DIGITAL",
+      employmentType: "FULL_TIME",
+      hourlyRateINR: profile?.hourlyRateINR || (isDirector ? 3500 : isPM ? 2800 : 2000),
+      hourlyRateUSD: profile?.hourlyRateUSD || (isDirector ? 45 : isPM ? 35 : 25),
+      weeklyCapacityHours: profile?.weeklyCapacityHours || 40,
+      joinedDate: dbUser.created_at?.split("T")[0] || profile?.joinedDate || "2024-01-01",
+      skills: profile?.skills || [
+        { skillId: "sk-01", skillName: "Figma Design Systems & Tokens", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 4 },
+        { skillId: "sk-02", skillName: "Complex Web & SaaS Architecture", category: "DIGITAL_UIUX", rating: 4, verifiedProjectsCount: 3 },
+      ],
+      weeklyAllocations: profile?.weeklyAllocations || [
+        { weekLabel: "Week 1 (Aug 18 - 24)", allocatedHours: Math.min(totalAssignedHours || 32, 44), capacityHours: 40, utilizationPct: Math.round(((totalAssignedHours || 32) / 40) * 100), projects: [{ projectName: "Studio Deliverables", hours: totalAssignedHours || 32, role: "Execution" }] },
+        { weekLabel: "Week 2 (Aug 25 - 31)", allocatedHours: 30, capacityHours: 40, utilizationPct: 75, projects: [{ projectName: "Studio Deliverables", hours: 30, role: "Execution" }] },
+        { weekLabel: "Week 3 (Sep 01 - 07)", allocatedHours: 35, capacityHours: 40, utilizationPct: 87.5, projects: [{ projectName: "Studio Deliverables", hours: 35, role: "Execution" }] },
+        { weekLabel: "Week 4 (Sep 08 - 14)", allocatedHours: 25, capacityHours: 40, utilizationPct: 62.5, projects: [{ projectName: "Studio Deliverables", hours: 25, role: "Execution" }] },
+      ],
     }
+  }
+
+  if (!profile) {
+    profile = getMemberProfile("usr-dir-01")!
   }
 
   return (
     <MemberProfileDetailClient
       initialProfile={profile}
       currentRole={currentRole}
+      timelogs={userTimelogs ?? []}
     />
   )
 }

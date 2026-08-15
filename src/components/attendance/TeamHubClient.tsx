@@ -33,6 +33,8 @@ interface TeamMember {
   name: string
   role: string
   email: string
+  supabase_id?: string
+  avatar_url?: string
 }
 
 interface AttendanceRecord {
@@ -59,18 +61,24 @@ interface LeaveRequest {
 
 interface TeamHubClientProps {
   currentUserId: string
+  currentUserSupabaseId?: string
   role: string
   members: TeamMember[]
   initialAttendance: AttendanceRecord[]
   initialLeaves: LeaveRequest[]
+  projects?: any[]
+  tasks?: any[]
 }
 
 export function TeamHubClient({
   currentUserId,
+  currentUserSupabaseId,
   role,
   members: initialMembers,
   initialAttendance,
   initialLeaves,
+  projects = [],
+  tasks = [],
 }: TeamHubClientProps) {
   const router = useRouter()
   const isManager = ["DIRECTOR", "PM"].includes(role)
@@ -195,13 +203,16 @@ export function TeamHubClient({
     }
   }
 
-  const myAttendanceToday = attendance.find(a => a.user_id === currentUserId)
+  // Attendance user matching
+  const myAttendanceToday = attendance.find(
+    a => a.user_id === currentUserId || (currentUserSupabaseId && a.user_id === currentUserSupabaseId)
+  )
   const isCheckedIn = !!myAttendanceToday?.check_in && !myAttendanceToday?.check_out
   const isCheckedOut = !!myAttendanceToday?.check_out
 
   const handleToggleCheckIn = async () => {
     try {
-      const action = isCheckedIn ? "check-out" : "check-in"
+      const action = isCheckedIn ? "CHECK_OUT" : "CHECK_IN"
       const res = await fetch("/api/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -211,7 +222,9 @@ export function TeamHubClient({
       if (res.ok) {
         const record = await res.json()
         setAttendance(prev => {
-          const idx = prev.findIndex(a => a.user_id === currentUserId)
+          const idx = prev.findIndex(
+            a => a.user_id === currentUserId || (currentUserSupabaseId && a.user_id === currentUserSupabaseId)
+          )
           if (idx >= 0) {
             const upd = [...prev]
             upd[idx] = record
@@ -226,7 +239,7 @@ export function TeamHubClient({
     }
   }
 
-  const presentCount = attendance.filter(a => a.status === "PRESENT" && a.check_in).length
+  const presentCount = attendance.filter(a => a.status === "PRESENT" && a.check_in && !a.check_out).length
   const pendingLeavesCount = leaves.filter(l => l.status === "PENDING").length
 
   return (
@@ -290,7 +303,7 @@ export function TeamHubClient({
 
         <Card className="glass border-border/40">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs text-muted-foreground font-medium">Checked In Today</CardTitle>
+            <CardTitle className="text-xs text-muted-foreground font-medium">Active in Studio Today</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-mono text-[hsl(142_71%_45%)]">{presentCount}</div>
@@ -579,8 +592,11 @@ export function TeamHubClient({
                   </thead>
                   <tbody className="divide-y divide-border/30">
                     {members.map(m => {
-                      const rec = attendance.find(a => a.user_id === m.id)
-                      const isPresent = rec?.status === "PRESENT" && rec.check_in
+                      const rec = attendance.find(
+                        a => a.user_id === m.id || (m.supabase_id && a.user_id === m.supabase_id)
+                      )
+                      const isPresent = rec?.status === "PRESENT" && rec.check_in && !rec.check_out
+                      const isFinished = !!rec?.check_out
 
                       let workedHours = "-"
                       if (rec?.check_in && rec?.check_out) {
@@ -609,10 +625,10 @@ export function TeamHubClient({
                           </td>
                           <td className="px-4 py-3">
                             <Badge
-                              variant={isPresent ? "success" : "secondary"}
+                              variant={isPresent ? "success" : isFinished ? "secondary" : "outline"}
                               className="text-[10px]"
                             >
-                              {isPresent ? "Present" : "Not Clocked In"}
+                              {isPresent ? "Present (Active)" : isFinished ? "Completed Day" : "Not Clocked In"}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
@@ -712,7 +728,9 @@ export function TeamHubClient({
                     </thead>
                     <tbody className="divide-y divide-border/30">
                       {leaves.map(l => {
-                        const applicant = members.find(m => m.id === l.user_id)
+                        const applicant = members.find(
+                          m => m.id === l.user_id || (m.supabase_id && m.supabase_id === l.user_id)
+                        )
 
                         return (
                           <tr key={l.id} className="hover:bg-muted/10 transition-colors">
@@ -781,12 +799,12 @@ export function TeamHubClient({
 
         {/* TAB 4: 4-Week Resource Heatmap */}
         <TabsContent value="heatmap" className="mt-0">
-          <ResourceHeatmapView />
+          <ResourceHeatmapView members={members} projects={projects} tasks={tasks} />
         </TabsContent>
 
         {/* TAB 5: Skill Matrix & Contractor Booking */}
         <TabsContent value="skills" className="mt-0">
-          <SkillMatrixView />
+          <SkillMatrixView members={members} projects={projects} />
         </TabsContent>
       </Tabs>
     </div>
