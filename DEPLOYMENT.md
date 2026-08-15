@@ -1,0 +1,74 @@
+# 🚀 Deploying deMONK Studio OS to Vercel
+
+deMONK Studio OS is built with **Next.js 16 (App Router)** and is fully optimized for 1-click deployment to [Vercel](https://vercel.com).
+
+---
+
+## 📋 Required Environment Variables
+
+When deploying on Vercel, navigate to **Project Settings > Environment Variables** and add the following 3 keys:
+
+| Variable Name | Description | Example / Value |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project URL | `https://zrinrtobzklsqjcuyjms.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Public Anon Key | `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Admin Service Role Key | `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` |
+| `NEXT_PUBLIC_APP_URL` | Your production Vercel URL | `https://your-studio-os.vercel.app` (or custom domain) |
+
+*(Optional for direct Prisma pooling):*
+- `DATABASE_URL`: `postgresql://postgres.zrinrtobzklsqjcuyjms:...@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true`
+- `DIRECT_URL`: `postgresql://postgres.zrinrtobzklsqjcuyjms:...@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres`
+
+---
+
+## 🛠️ Deployment Method 1: Git Integration via Vercel Dashboard (Recommended)
+
+1. Push your repository to **GitHub**, **GitLab**, or **Bitbucket**:
+   ```bash
+   git add .
+   git commit -m "feat: deMONK Studio OS production release"
+   git push origin main
+   ```
+2. Log in to [https://vercel.com/new](https://vercel.com/new).
+3. Click **Import Repository** and select your `studio-os` repository.
+4. Framework Preset will auto-detect **Next.js**.
+5. Set **Root Directory** to `./` (or `studio-os` if in a monorepo).
+6. Under **Environment Variables**, paste the 3 Supabase keys listed above.
+7. Click **Deploy**! 🚀
+
+---
+
+## ⚡ Deployment Method 2: Vercel CLI
+
+You can also deploy directly from your terminal using Vercel CLI:
+
+```bash
+# 1. Install / Run Vercel CLI
+npx -y vercel
+
+# 2. Follow prompts:
+# ? Set up and deploy "~/antigravity/deMonk OS/studio-os"? [Y/n] y
+# ? Which scope do you want to deploy to? (Select your team/personal account)
+# ? Link to existing project? [y/N] n
+# ? What’s your project’s name? demonk-studio-os
+# ? In which directory is your code located? ./
+
+# 3. Add Production Environment Variables:
+npx vercel env add NEXT_PUBLIC_SUPABASE_URL production
+npx vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
+npx vercel env add SUPABASE_SERVICE_ROLE_KEY production
+
+# 4. Deploy to Production:
+npx vercel --prod
+```
+
+---
+
+## 🔒 Supabase Authentication Redirect URLs
+
+In your [Supabase Dashboard](https://supabase.com/dashboard/project/zrinrtobzklsqjcuyjms/auth/url-configuration):
+1. Navigate to **Authentication > URL Configuration**.
+2. Set **Site URL** to: `https://your-studio-os.vercel.app` (or your custom domain).
+3. Add **Redirect URLs**:
+   - `https://your-studio-os.vercel.app/**`
+   - `https://your-studio-os.vercel.app/auth/callback`

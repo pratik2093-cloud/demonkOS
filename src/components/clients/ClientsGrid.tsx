@@ -1,0 +1,296 @@
+"use client"
+
+import { useState } from "react"
+import Link from "next/link"
+import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { formatINR } from "@/lib/pricing"
+import { cn } from "@/lib/utils"
+import { Plus, X, Phone, Mail, MapPin, Building2, User, Loader2, Heart, TrendingUp, FileText } from "lucide-react"
+
+interface Project  { id: string; name: string; status: string; quoted_price: number; created_at: string }
+interface Client   {
+  id: string; name: string; contact_person?: string; designation?: string
+  phone?: string; email?: string; location?: string; industry?: string; gst_number?: string
+  relationship_stage: string; health_score: number; ltv: number; notes?: string
+  projects: Project[]
+}
+
+const STAGE_COLORS: Record<string, { bg: string; text: string }> = {
+  PROSPECT:  { bg: "bg-blue-500/10",   text: "text-blue-400" },
+  ONBOARDED: { bg: "bg-purple-500/10", text: "text-purple-400" },
+  ACTIVE:    { bg: "bg-green-500/10",  text: "text-green-400" },
+  RETAINED:  { bg: "bg-orange-500/10", text: "text-orange-400" },
+  CHURNED:   { bg: "bg-muted",         text: "text-muted-foreground" },
+}
+
+function HealthBar({ score }: { score: number }) {
+  const color = score >= 80 ? "bg-green-500" : score >= 50 ? "bg-yellow-500" : "bg-red-500"
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 flex-1 bg-muted rounded-full overflow-hidden">
+        <div className={cn("h-full rounded-full transition-all", color)} style={{ width: `${score}%` }} />
+      </div>
+      <span className="text-[10px] font-mono text-muted-foreground w-6 text-right">{score}</span>
+    </div>
+  )
+}
+
+function AddClientDialog({ onAdd, onClose }: { onAdd: (c: Client) => void; onClose: () => void }) {
+  const [form, setForm] = useState({ name: "", contactPerson: "", designation: "", phone: "", email: "", location: "", industry: "", gstNumber: "", notes: "" })
+  const [saving, setSaving] = useState(false)
+  const [error, setError]   = useState("")
+
+  const submit = async () => {
+    if (!form.name.trim()) { setError("Client name required"); return }
+    setSaving(true)
+    const res = await fetch("/api/clients", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    })
+    const data = await res.json()
+    if (!res.ok) { setError(data.error ?? "Failed"); setSaving(false); return }
+    onAdd({ ...data, projects: [] })
+    onClose()
+  }
+
+  const FI = ({ label, k, type = "text" }: { label: string; k: keyof typeof form; type?: string }) => (
+    <div>
+      <label className="block text-xs text-muted-foreground mb-1">{label}</label>
+      <Input type={type} value={form[k]} onChange={e => setForm(p => ({ ...p, [k]: e.target.value }))} className="text-sm h-8" />
+    </div>
+  )
+
+  return (
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={onClose}>
+      <div className="bg-slate-900 border border-slate-700/90 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 text-foreground animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between pb-2 border-b border-border/40">
+          <div>
+            <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-primary" /> Add New Client Account
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">Register a new client company into the studio CRM</p>
+          </div>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-800 text-muted-foreground hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {error && <p className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive">{error}</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2"><FI label="Client Company Name *" k="name" /></div>
+          <FI label="Contact Person" k="contactPerson" />
+          <FI label="Designation" k="designation" />
+          <FI label="Phone" k="phone" />
+          <FI label="Email" k="email" type="email" />
+          <FI label="Location (City, State)" k="location" />
+          <FI label="Industry Vertical" k="industry" />
+          <div className="col-span-2"><FI label="GSTIN Number" k="gstNumber" /></div>
+          <div className="col-span-2">
+            <label className="block text-xs text-muted-foreground mb-1">Internal Notes</label>
+            <textarea rows={2} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
+              className="w-full text-xs rounded-lg border border-input bg-background/80 px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary resize-none" placeholder="Add specific client preferences or requirements..." />
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-border/30">
+          <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+          <Button size="sm" onClick={submit} disabled={saving} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
+            Create Client
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ClientsGrid({ initialClients, role }: { initialClients: Client[]; role: string }) {
+  const [clients, setClients] = useState<Client[]>(initialClients)
+  const [search, setSearch]   = useState("")
+  const [stageFilter, setStageFilter] = useState("")
+  const [showAdd, setShowAdd] = useState(false)
+  const [selected, setSelected] = useState<Client | null>(null)
+  const canEdit = ["DIRECTOR", "PM"].includes(role)
+
+  const filtered = clients.filter(c => {
+    const q = search.toLowerCase()
+    const matchSearch = !search || c.name.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || c.industry?.toLowerCase().includes(q)
+    const matchStage  = !stageFilter || c.relationship_stage === stageFilter
+    return matchSearch && matchStage
+  })
+
+  const updateStage = async (id: string, stage: string) => {
+    setClients(prev => prev.map(c => c.id === id ? { ...c, relationship_stage: stage } : c))
+    await fetch(`/api/clients/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ relationshipStage: stage }),
+    })
+  }
+
+  // Compute LTV from projects
+  const getLTV = (c: Client) => c.projects.reduce((s, p) => s + Number(p.quoted_price), 0)
+
+  return (
+    <div className="space-y-4">
+      {/* Filters */}
+      <div className="flex gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-[200px]">
+          <Input placeholder="Search clients…" value={search} onChange={e => setSearch(e.target.value)} className="pl-3 text-sm" />
+        </div>
+        <div className="flex gap-1.5 flex-wrap">
+          {["", "PROSPECT", "ONBOARDED", "ACTIVE", "RETAINED", "CHURNED"].map(s => (
+            <button key={s} onClick={() => setStageFilter(s)}
+              className={cn("text-xs px-3 py-1.5 rounded-full border transition-all",
+                stageFilter === s ? "bg-primary text-primary-foreground border-primary" : "border-border/50 text-muted-foreground hover:border-primary/40")}>
+              {s === "" ? "All" : s}
+            </button>
+          ))}
+        </div>
+        <Button size="sm" onClick={() => setShowAdd(true)} className="gap-1.5 shrink-0">
+          <Plus className="h-3.5 w-3.5" /> Add Client
+        </Button>
+      </div>
+
+      {/* Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {filtered.map(c => {
+          const stage = STAGE_COLORS[c.relationship_stage] ?? STAGE_COLORS.PROSPECT
+          const ltv   = getLTV(c)
+
+          return (
+            <Card key={c.id} className="border-border/40 hover:border-primary/30 transition-all cursor-pointer group"
+              onClick={() => setSelected(c)}>
+              <CardContent className="p-4">
+                {/* Header */}
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm truncate">{c.name}</p>
+                    {c.contact_person && <p className="text-[11px] text-muted-foreground">{c.contact_person}{c.designation ? ` · ${c.designation}` : ""}</p>}
+                  </div>
+                  <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full ml-2 shrink-0", stage.bg, stage.text)}>
+                    {c.relationship_stage}
+                  </span>
+                </div>
+
+                {/* Contact */}
+                <div className="space-y-1 mb-3">
+                  {c.location && <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><MapPin className="h-3 w-3" />{c.location}</p>}
+                  {c.industry && <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Building2 className="h-3 w-3" />{c.industry}</p>}
+                  {c.email    && <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Mail className="h-3 w-3" />{c.email}</p>}
+                </div>
+
+                {/* Health */}
+                <div className="mb-3">
+                  <p className="text-[10px] text-muted-foreground mb-1">Health Score</p>
+                  <HealthBar score={c.health_score} />
+                </div>
+
+                {/* Stats */}
+                <div className="flex items-center justify-between text-xs border-t border-border/30 pt-2.5">
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">LTV</p>
+                    <p className="font-mono font-bold text-primary text-xs">{formatINR(ltv)}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] text-muted-foreground">Projects</p>
+                    <p className="font-bold">{c.projects.length}</p>
+                  </div>
+                </div>
+
+                {/* Quick actions */}
+                <div className="flex gap-1 mt-2 pt-2 border-t border-border/20 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Link href={`/dashboard/briefs/new?projectId=${c.projects[0]?.id ?? ""}`} onClick={e => e.stopPropagation()}
+                    className="flex items-center gap-1 text-[10px] text-primary hover:underline">
+                    <FileText className="h-2.5 w-2.5" /> Brief
+                  </Link>
+                  <span className="text-border">·</span>
+                  <Link href={`/dashboard/projects?clientId=${c.id}`} onClick={e => e.stopPropagation()}
+                    className="flex items-center gap-1 text-[10px] text-primary hover:underline">
+                    <TrendingUp className="h-2.5 w-2.5" /> Projects
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          )
+        })}
+
+        {filtered.length === 0 && (
+          <div className="col-span-3 text-center py-16 text-muted-foreground text-sm">
+            {search || stageFilter ? "No clients match your filter" : "No clients yet. Add your first client!"}
+          </div>
+        )}
+      </div>
+
+      {/* Add dialog */}
+      {showAdd && (
+        <AddClientDialog onAdd={c => setClients(prev => [c, ...prev])} onClose={() => setShowAdd(false)} />
+      )}
+
+      {/* Client detail drawer */}
+      {selected && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex justify-end" onClick={() => setSelected(null)}>
+          <div className="bg-card w-full max-w-sm h-full overflow-y-auto p-5 space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base">{selected.name}</h3>
+              <button onClick={() => setSelected(null)}><X className="h-4 w-4 text-muted-foreground" /></button>
+            </div>
+
+            {/* Stage selector */}
+            {canEdit && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-2">Relationship Stage</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {["PROSPECT", "ONBOARDED", "ACTIVE", "RETAINED", "CHURNED"].map(s => {
+                    const sc = STAGE_COLORS[s]
+                    return (
+                      <button key={s} onClick={() => { updateStage(selected.id, s); setSelected(p => p ? { ...p, relationship_stage: s } : null) }}
+                        className={cn("text-[10px] px-2.5 py-1 rounded-full font-semibold transition-all border",
+                          selected.relationship_stage === s ? cn(sc.bg, sc.text, "border-transparent") : "border-border/40 text-muted-foreground hover:border-primary/40")}>
+                        {s}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Details */}
+            <div className="space-y-2 text-sm">
+              {selected.contact_person && <div className="flex gap-2"><User className="h-3.5 w-3.5 mt-0.5 text-muted-foreground" /><div><p className="font-medium">{selected.contact_person}</p>{selected.designation && <p className="text-[11px] text-muted-foreground">{selected.designation}</p>}</div></div>}
+              {selected.phone    && <div className="flex gap-2 items-center"><Phone className="h-3.5 w-3.5 text-muted-foreground" /><p className="text-xs">{selected.phone}</p></div>}
+              {selected.email    && <div className="flex gap-2 items-center"><Mail className="h-3.5 w-3.5 text-muted-foreground" /><p className="text-xs">{selected.email}</p></div>}
+              {selected.location && <div className="flex gap-2 items-center"><MapPin className="h-3.5 w-3.5 text-muted-foreground" /><p className="text-xs">{selected.location}</p></div>}
+              {selected.industry && <div className="flex gap-2 items-center"><Building2 className="h-3.5 w-3.5 text-muted-foreground" /><p className="text-xs">{selected.industry}</p></div>}
+              {selected.gst_number && <p className="text-xs text-muted-foreground">GST: {selected.gst_number}</p>}
+            </div>
+
+            <div className="border-t border-border/30 pt-3">
+              <p className="text-xs text-muted-foreground mb-2 font-medium">Projects ({selected.projects.length})</p>
+              {selected.projects.map(p => (
+                <Link key={p.id} href={`/dashboard/projects/${p.id}/edit`}
+                  className="flex items-center justify-between py-1.5 hover:text-primary transition-colors text-xs">
+                  <span className="truncate">{p.name}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground ml-2 shrink-0">{formatINR(Number(p.quoted_price))}</span>
+                </Link>
+              ))}
+            </div>
+
+            {selected.notes && (
+              <div className="border-t border-border/30 pt-3">
+                <p className="text-xs font-medium mb-1.5">Notes</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">{selected.notes}</p>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-2">
+              <Link href={`/dashboard/briefs/new?projectId=${selected.projects[0]?.id ?? ""}`}>
+                <Button size="sm" variant="outline" className="gap-1 text-xs"><FileText className="h-3 w-3" /> Brief</Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

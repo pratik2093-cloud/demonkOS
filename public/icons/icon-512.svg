@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <!-- Background Rounded Rect -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="504" height="504" x="4" y="4" rx="108" fill="none" stroke="#3b82f6" stroke-opacity="0.3" stroke-width="8"/>
+  
+  <!-- Stylized deMONK 'd' Monogram & Monolith Geometry -->
+  <path d="M140 120 H230 C300 120 350 170 350 240 C350 310 300 360 230 360 H140 Z" fill="none" stroke="url(#accent)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M140 120 V392" stroke="#38bdf8" stroke-width="36" stroke-linecap="round"/>
+  <circle cx="240" cy="240" r="32" fill="#38bdf8"/>
+  
+  <!-- Subtle Grid Accent -->
+  <circle cx="390" cy="120" r="14" fill="#3b82f6" fill-opacity="0.6"/>
+  <circle cx="390" cy="390" r="14" fill="#10b981" fill-opacity="0.6"/>
+</svg>
