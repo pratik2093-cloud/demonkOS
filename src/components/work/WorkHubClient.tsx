@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { TaskDetailDrawer } from "@/components/tasks/TaskDetailDrawer"
 import {
   CheckSquare,
   Play,
@@ -32,12 +33,16 @@ import {
   Trash2,
   X,
   Zap,
+  Edit2,
+  FileText,
+  Paperclip,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export interface WorkTask {
   id: string
   name: string
+  description?: string | null
   projectName: string
   projectId: string
   stageName: string
@@ -94,6 +99,10 @@ export function WorkHubClient({
   const [viewMode, setViewMode] = useState<"LIST" | "BOARD">("LIST")
   const [searchQuery, setSearchQuery] = useState("")
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
+
+  // Task Detail Drawer state
+  const [activeDrawerTaskId, setActiveDrawerTaskId] = useState<string | null>(null)
+  const [activeDrawerTaskData, setActiveDrawerTaskData] = useState<any | null>(null)
 
   // Quick Add Task Modal State
   const [showAddModal, setShowAddModal] = useState(false)
@@ -170,6 +179,27 @@ export function WorkHubClient({
     setTimerSeconds(0)
   }
 
+  // Open Drawer for Task
+  const handleOpenTaskDetail = (task: WorkTask) => {
+    setActiveDrawerTaskData({
+      id: task.id,
+      name: task.name,
+      description: task.description,
+      projectName: task.projectName,
+      projectId: task.projectId,
+      stageName: task.stageName,
+      stageId: task.stageId,
+      estimatedHours: task.estimatedHours,
+      loggedHours: task.loggedHours,
+      status: task.status,
+      priority: task.priority,
+      assignedTo: task.assignedTo,
+      isPreTask: task.isPreTask,
+      subtasks: task.subtasks || [],
+    })
+    setActiveDrawerTaskId(task.id)
+  }
+
   // Quick Status Toggle & Database Sync
   const handleStatusChange = (taskId: string, newStatus: WorkTask["status"]) => {
     setTasks(prev =>
@@ -198,23 +228,6 @@ export function WorkHubClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: "DONE" }),
     }).catch(() => {})
-  }
-
-  // Toggle Microtask Checklist Item
-  const handleToggleMicrotask = (taskId: string, subtaskId: string, microtaskId: string) => {
-    setTasks(prev =>
-      prev.map(t => {
-        if (t.id !== taskId || !t.subtasks) return t
-        const updatedSubs = t.subtasks.map(s => {
-          if (s.id !== subtaskId || !s.microtasks) return s
-          const updatedMicros = s.microtasks.map(m =>
-            m.id === microtaskId ? { ...m, isDone: !m.isDone } : m
-          )
-          return { ...s, microtasks: updatedMicros }
-        })
-        return { ...t, subtasks: updatedSubs }
-      })
-    )
   }
 
   // Quick Add Task Submission
@@ -330,7 +343,7 @@ export function WorkHubClient({
             <CheckSquare className="h-6 w-6 text-primary" /> Work &amp; Task Workspace
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Single-click execution · Start stopwatches, toggle deliverable statuses, and filter tasks across all studio projects.
+            Single-click execution · Start stopwatches, edit deliverables, manage checklists, and filter tasks across all studio projects.
           </p>
         </div>
 
@@ -532,7 +545,7 @@ export function WorkHubClient({
                                   "font-bold text-xs truncate cursor-pointer hover:text-primary transition-colors",
                                   isDone ? "line-through text-muted-foreground" : "text-foreground"
                                 )}
-                                onClick={() => setExpandedTaskId(isExpanded ? null : task.id)}
+                                onClick={() => handleOpenTaskDetail(task)}
                               >
                                 {task.name}
                               </span>
@@ -551,8 +564,8 @@ export function WorkHubClient({
                           </div>
                         </div>
 
-                        {/* Right: Actions, Timer & Status */}
-                        <div className="flex items-center gap-2.5 shrink-0">
+                        {/* Right: Actions, Edit/Details Drawer Button, Timer & Status */}
+                        <div className="flex items-center gap-2 shrink-0">
                           <span className="text-xs font-mono text-muted-foreground hidden md:inline">
                             {task.loggedHours}h / {task.estimatedHours}h
                           </span>
@@ -571,6 +584,16 @@ export function WorkHubClient({
                             <option value="DONE">Done</option>
                             <option value="BLOCKED">Blocked</option>
                           </select>
+
+                          {/* Details / Edit Button */}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleOpenTaskDetail(task)}
+                            className="h-8 px-2.5 text-xs font-semibold border-slate-700 bg-slate-900 hover:bg-slate-800 hover:text-primary"
+                          >
+                            <Edit2 className="h-3 w-3 mr-1" /> Details
+                          </Button>
 
                           {/* 1-Click Timer Button */}
                           <Button
@@ -596,7 +619,7 @@ export function WorkHubClient({
                       {isExpanded && (
                         <div className="bg-slate-950/80 p-4 border-t border-slate-800/80 space-y-3 animate-fade-in text-xs">
                           {(!task.subtasks || task.subtasks.length === 0) ? (
-                            <p className="text-muted-foreground text-xs">No sub-tasks attached. Manage in Project Work tab.</p>
+                            <p className="text-muted-foreground text-xs">No sub-tasks attached. Click &quot;Details&quot; to manage checklist.</p>
                           ) : (
                             <div className="space-y-2">
                               <p className="font-bold text-foreground text-xs">Subtasks &amp; Deliverable Checklist:</p>
@@ -622,9 +645,16 @@ export function WorkHubClient({
                               ))}
                             </div>
                           )}
-                          <div className="pt-2">
-                            <Link href={`/dashboard/projects/${task.projectId}`} className="text-primary hover:underline text-xs font-semibold flex items-center gap-1">
-                              Open Full Project Workspace <ArrowRight className="h-3 w-3" />
+                          <div className="pt-2 flex items-center gap-4">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenTaskDetail(task)}
+                              className="text-primary hover:underline text-xs font-semibold flex items-center gap-1"
+                            >
+                              <Edit2 className="h-3 w-3" /> Edit Full Task &amp; Checklist
+                            </button>
+                            <Link href={`/dashboard/projects/${task.projectId}`} className="text-muted-foreground hover:text-foreground text-xs flex items-center gap-1">
+                              Open Project Workspace <ArrowRight className="h-3 w-3" />
                             </Link>
                           </div>
                         </div>
@@ -659,7 +689,12 @@ export function WorkHubClient({
                   {colTasks.map(task => (
                     <Card key={task.id} className="border-slate-800 bg-slate-950 p-3 shadow-md space-y-2">
                       <div className="space-y-1">
-                        <span className="font-semibold text-xs text-foreground block">{task.name}</span>
+                        <span
+                          onClick={() => handleOpenTaskDetail(task)}
+                          className="font-semibold text-xs text-foreground block cursor-pointer hover:text-primary"
+                        >
+                          {task.name}
+                        </span>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[10px] text-primary font-mono">{task.projectName}</span>
                           {task.isPreTask && (
@@ -668,7 +703,9 @@ export function WorkHubClient({
                         </div>
                       </div>
                       <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
-                        <span className="text-muted-foreground font-mono">{task.estimatedHours}h est</span>
+                        <Button size="sm" variant="ghost" onClick={() => handleOpenTaskDetail(task)} className="h-6 text-[10px] text-muted-foreground hover:text-primary px-1.5">
+                          <Edit2 className="h-3 w-3 mr-0.5" /> Details
+                        </Button>
                         <Button size="sm" variant="ghost" onClick={() => handleStartTimer(task)} className="h-6 text-[10px] text-primary px-1.5">
                           <Play className="h-3 w-3 mr-0.5 text-emerald-400" /> Start
                         </Button>
@@ -784,6 +821,25 @@ export function WorkHubClient({
             </form>
           </div>
         </div>
+      )}
+
+      {/* ── TASK DETAIL DRAWER ── */}
+      {activeDrawerTaskId && (
+        <TaskDetailDrawer
+          taskId={activeDrawerTaskId}
+          initialTaskData={activeDrawerTaskData}
+          currentUserId={currentUserId}
+          userName={userName}
+          role={role}
+          isOpen={!!activeDrawerTaskId}
+          onClose={() => setActiveDrawerTaskId(null)}
+          onTaskUpdated={updated => {
+            setTasks(prev => prev.map(t => (t.id === updated.id ? { ...t, ...updated } : t)))
+          }}
+          onTaskDeleted={deletedId => {
+            setTasks(prev => prev.filter(t => t.id !== deletedId))
+          }}
+        />
       )}
     </div>
   )

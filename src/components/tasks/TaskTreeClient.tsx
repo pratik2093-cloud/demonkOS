@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { TaskDetailDrawer } from "@/components/tasks/TaskDetailDrawer"
 import {
   ChevronDown,
   ChevronRight,
@@ -19,6 +20,9 @@ import {
   Zap,
   Sparkles,
   Layers,
+  Edit2,
+  FileText,
+  Paperclip,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -43,9 +47,11 @@ export interface Task {
   id: string
   stage_id: string | null
   name: string
+  description?: string | null
   status: string
   assigned_to: string | null
   estimated_hours: number
+  actual_hours?: number
   start_date?: string
   due_date?: string
   priority?: string
@@ -109,10 +115,6 @@ function computeLoggedForTask(taskId: string, timelogs: Timelog[]) {
   return timelogs.filter(t => t.task_id === taskId).reduce((s, t) => s + Number(t.hours_logged), 0)
 }
 
-function computeLoggedForSubTask(subTaskId: string, timelogs: Timelog[]) {
-  return timelogs.filter(t => t.sub_task_id === subTaskId).reduce((s, t) => s + Number(t.hours_logged), 0)
-}
-
 export function TaskTreeClient({
   projectId,
   stages,
@@ -139,11 +141,49 @@ export function TaskTreeClient({
   const [saving, setSaving] = useState(false)
   const [seedingStages, setSeedingStages] = useState(false)
 
+  // Task Detail Drawer state
+  const [activeDrawerTaskId, setActiveDrawerTaskId] = useState<string | null>(null)
+  const [activeDrawerTaskData, setActiveDrawerTaskData] = useState<any | null>(null)
+
+  // Subtask Edit inline state
+  const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null)
+  const [subtaskNameInput, setSubtaskNameInput] = useState("")
+
   const canEdit = true
   const canDelete = ["DIRECTOR", "PM"].includes(role)
 
   const notifyChange = (updatedTasks: Task[], updatedSubtasks: SubTask[], updatedMicrotasks: MicroTask[]) => {
     onTasksChange?.(updatedTasks, updatedSubtasks, updatedMicrotasks)
+  }
+
+  // Open Drawer for Task
+  const handleOpenTaskDetail = (taskObj: Task) => {
+    const stageObj = stages.find(s => s.id === taskObj.stage_id)
+    const taskSubs = subtasks.filter(s => s.task_id === taskObj.id)
+    const taskData = {
+      id: taskObj.id,
+      name: taskObj.name,
+      description: taskObj.description,
+      projectName: "Current Project Workspace",
+      projectId,
+      stageName: stageObj?.stage_name || "General Execution",
+      stageId: taskObj.stage_id,
+      estimatedHours: taskObj.estimated_hours,
+      actualHours: taskObj.actual_hours,
+      loggedHours: computeLoggedForTask(taskObj.id, initTimelogs),
+      status: taskObj.status,
+      priority: taskObj.priority || "NORMAL",
+      assignedTo: taskObj.assigned_to,
+      isPreTask: stageObj?.stage_name.toLowerCase().includes("pre-project") || taskObj.name.startsWith("0."),
+      subtasks: taskSubs.map(s => ({
+        ...s,
+        isDone: s.status === "DONE",
+        microtasks: microtasks.filter(m => m.subtask_id === s.id),
+      })),
+    }
+
+    setActiveDrawerTaskData(taskData)
+    setActiveDrawerTaskId(taskObj.id)
   }
 
   // ── Seed Master Blueprint Stages ──
@@ -280,6 +320,20 @@ export function TaskTreeClient({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
+    }).catch(() => {})
+  }
+
+  const handleSaveSubtaskName = async (subId: string) => {
+    if (!subtaskNameInput.trim()) return
+    const nextSubs = subtasks.map(s => (s.id === subId ? { ...s, name: subtaskNameInput.trim() } : s))
+    setSubtasks(nextSubs)
+    setEditingSubtaskId(null)
+    notifyChange(tasks, nextSubs, microtasks)
+
+    await fetch(`/api/subtasks/${subId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: subtaskNameInput.trim() }),
     }).catch(() => {})
   }
 
@@ -478,8 +532,19 @@ export function TaskTreeClient({
                         >
                           {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         </button>
-                        <span className="flex-1 text-xs font-semibold text-foreground">{task.name}</span>
-                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+
+                        {/* Task Title (click opens detail drawer) */}
+                        <div
+                          onClick={() => handleOpenTaskDetail(task)}
+                          className="flex-1 cursor-pointer group/title flex items-center gap-2"
+                        >
+                          <span className={cn("text-xs font-semibold group-hover/title:text-primary transition-colors", task.status === "DONE" ? "line-through text-muted-foreground" : "text-foreground")}>
+                            {task.name}
+                          </span>
+                          {task.description && <FileText className="h-3 w-3 text-muted-foreground" />}
+                        </div>
+
+                        <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
                           <span className="font-mono">{task.estimated_hours}h est</span>
                           <select
                             value={task.status}
@@ -495,6 +560,17 @@ export function TaskTreeClient({
                               </option>
                             ))}
                           </select>
+
+                          {/* Edit / Details Button */}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleOpenTaskDetail(task)}
+                            className="h-6 text-[10px] border-slate-700 bg-slate-900 hover:bg-slate-800 hover:text-primary px-2 font-semibold"
+                          >
+                            <Edit2 className="h-2.5 w-2.5 mr-1" /> Details
+                          </Button>
+
                           {canDelete && (
                             <button
                               type="button"
@@ -550,10 +626,11 @@ export function TaskTreeClient({
                             const subMicros = microtasks.filter(m => m.subtask_id === sub.id)
                             const isSubExpanded = expandedSubtasks.has(sub.id)
                             const doneMicros = subMicros.filter(m => m.is_done).length
+                            const isEditingSub = editingSubtaskId === sub.id
 
                             return (
                               <div key={sub.id} className="py-1">
-                                <div className="flex items-center gap-2 text-xs">
+                                <div className="flex items-center gap-2 text-xs group/sub">
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -567,22 +644,64 @@ export function TaskTreeClient({
                                   >
                                     {isSubExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                                   </button>
-                                  <span className="flex-1 text-slate-300 font-medium">{sub.name}</span>
+
+                                  {isEditingSub ? (
+                                    <div className="flex items-center gap-1.5 flex-1">
+                                      <Input
+                                        autoFocus
+                                        value={subtaskNameInput}
+                                        onChange={e => setSubtaskNameInput(e.target.value)}
+                                        className="h-6 text-xs bg-slate-950 border-slate-700 flex-1"
+                                        onKeyDown={e => {
+                                          if (e.key === "Enter") handleSaveSubtaskName(sub.id)
+                                          if (e.key === "Escape") setEditingSubtaskId(null)
+                                        }}
+                                      />
+                                      <Button size="sm" className="h-6 text-[10px] bg-primary text-primary-foreground px-2" onClick={() => handleSaveSubtaskName(sub.id)}>
+                                        Save
+                                      </Button>
+                                    </div>
+                                  ) : (
+                                    <span
+                                      onClick={() => {
+                                        setEditingSubtaskId(sub.id)
+                                        setSubtaskNameInput(sub.name)
+                                      }}
+                                      className={cn("flex-1 text-slate-300 font-medium cursor-pointer hover:text-primary transition-colors", sub.status === "DONE" && "line-through text-muted-foreground")}
+                                    >
+                                      {sub.name}
+                                    </span>
+                                  )}
+
                                   <span className="text-[10px] text-muted-foreground font-mono">
                                     {doneMicros}/{subMicros.length} microtasks
                                   </span>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-5 text-[9px] text-primary px-1.5"
-                                    onClick={() => {
-                                      setAddingMicrotask(sub.id)
-                                      setNewMicrotaskName("")
-                                      setExpandedSubtasks(prev => new Set([...prev, sub.id]))
-                                    }}
-                                  >
-                                    + Checklist
-                                  </Button>
+
+                                  <div className="flex items-center gap-1 opacity-0 group-hover/sub:opacity-100 transition-opacity">
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-5 text-[9px] text-slate-400 hover:text-primary px-1.5"
+                                      onClick={() => {
+                                        setEditingSubtaskId(sub.id)
+                                        setSubtaskNameInput(sub.name)
+                                      }}
+                                    >
+                                      Edit
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-5 text-[9px] text-primary px-1.5"
+                                      onClick={() => {
+                                        setAddingMicrotask(sub.id)
+                                        setNewMicrotaskName("")
+                                        setExpandedSubtasks(prev => new Set([...prev, sub.id]))
+                                      }}
+                                    >
+                                      + Checklist
+                                    </Button>
+                                  </div>
                                 </div>
 
                                 {/* Microtask Checklist */}
@@ -680,22 +799,60 @@ export function TaskTreeClient({
             )}
             {unassignedTasks.map(t => (
               <div key={t.id} className="p-3 flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground">{t.name}</span>
-                <select
-                  value={t.status}
-                  onChange={e => updateTaskStatus(t.id, e.target.value)}
-                  className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-foreground cursor-pointer"
+                <div
+                  onClick={() => handleOpenTaskDetail(t)}
+                  className="text-xs font-semibold text-foreground cursor-pointer hover:text-primary"
                 >
-                  {STATUS_OPTS.map(s => (
-                    <option key={s} value={s}>
-                      {s.replace(/_/g, " ")}
-                    </option>
-                  ))}
-                </select>
+                  {t.name}
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={t.status}
+                    onChange={e => updateTaskStatus(t.id, e.target.value)}
+                    className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-foreground cursor-pointer"
+                  >
+                    {STATUS_OPTS.map(s => (
+                      <option key={s} value={s}>
+                        {s.replace(/_/g, " ")}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleOpenTaskDetail(t)}
+                    className="h-6 text-[10px] border-slate-700 bg-slate-900 hover:bg-slate-800 hover:text-primary px-2 font-semibold"
+                  >
+                    <Edit2 className="h-2.5 w-2.5 mr-1" /> Details
+                  </Button>
+                </div>
               </div>
             ))}
           </CardContent>
         </Card>
+      )}
+
+      {/* ── TASK DETAIL DRAWER ── */}
+      {activeDrawerTaskId && (
+        <TaskDetailDrawer
+          taskId={activeDrawerTaskId}
+          initialTaskData={activeDrawerTaskData}
+          currentUserId={currentUserId}
+          userName={members.find(m => m.id === currentUserId)?.name || "Studio Member"}
+          role={role}
+          isOpen={!!activeDrawerTaskId}
+          onClose={() => setActiveDrawerTaskId(null)}
+          onTaskUpdated={updated => {
+            const nextTasks = tasks.map(t => (t.id === updated.id ? { ...t, ...updated } : t))
+            setTasks(nextTasks)
+            notifyChange(nextTasks, subtasks, microtasks)
+          }}
+          onTaskDeleted={deletedId => {
+            const nextTasks = tasks.filter(t => t.id !== deletedId)
+            setTasks(nextTasks)
+            notifyChange(nextTasks, subtasks, microtasks)
+          }}
+        />
       )}
     </div>
   )
