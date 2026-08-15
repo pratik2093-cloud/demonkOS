@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { ShieldCheck, CheckCircle2, FileText, Lock } from "lucide-react"
 import { ContractSignerAction } from "@/components/contracts/ContractSignerAction"
+import { getMemoryDeals, getMemoryDeal } from "@/lib/deals_store"
 
 export const revalidate = 0
 
@@ -12,13 +13,82 @@ export default async function PublicContractSigningPage({
   const { token } = await params
   const supabase = await createClient()
 
-  const { data: contract } = await supabase
-    .from("contracts")
-    .select("*, projects(name), clients(name, email, contact_person)")
-    .eq("signing_token", token)
-    .single()
+  let contractData: any = null
 
-  if (!contract) {
+  // 1. Try fetching from Supabase 'contracts' table
+  try {
+    const { data: dbContract } = await supabase
+      .from("contracts")
+      .select("*, projects(name), clients(name, email, contact_person)")
+      .eq("signing_token", token)
+      .maybeSingle()
+
+    if (dbContract) {
+      contractData = dbContract
+    }
+  } catch (_) {}
+
+  // 2. If not found in contracts, try fetching from Supabase 'deals' table
+  if (!contractData) {
+    try {
+      const cleanDealId = token.replace("token-demo-", "")
+      const { data: dbDeal } = await supabase
+        .from("deals")
+        .select("*, clients(name, email, contact_person)")
+        .or(`signing_token.eq.${token},id.eq.${cleanDealId}`)
+        .maybeSingle()
+
+      if (dbDeal) {
+        contractData = {
+          id: dbDeal.id,
+          contract_number: dbDeal.contract_number || `CNT-${dbDeal.id.slice(0, 8).toUpperCase()}`,
+          title: dbDeal.title,
+          status: dbDeal.deal_stage === "WON_SPAWNED" ? "SIGNED" : "SENT",
+          currency: dbDeal.currency || "INR",
+          total_contract_value: Number(dbDeal.target_value || 485000),
+          scope_markdown: dbDeal.sow_markdown || "## Scope of Work & Deliverables\n\n- Comprehensive discovery & UX architecture\n- High-fidelity component design & interactive prototypes\n- Production handoff & technical documentation",
+          terms_and_conditions: dbDeal.sop_markdown || "## Standard Legal Terms & Delivery SOP\n\n- **Payment Terms:** 40% Advance, 30% Mid-Delivery, 30% Final Handoff\n- **Revision Rounds:** Up to 3 structured revision cycles\n- **IP Transfer:** Complete intellectual property assigned upon final settlement.",
+          projects: { name: dbDeal.title },
+          clients: {
+            name: dbDeal.clients?.name || dbDeal.client_name || "Valued Client",
+            email: dbDeal.clients?.email || dbDeal.email || "",
+            contact_person: dbDeal.clients?.contact_person || dbDeal.contact_person || "Client Lead",
+          },
+          signed_at: dbDeal.deal_stage === "WON_SPAWNED" ? (dbDeal.updated_at || new Date().toISOString()) : null,
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 3. If still not found, check memory deals store
+  if (!contractData) {
+    const memoryDeals = getMemoryDeals()
+    const cleanId = token.replace("token-demo-", "")
+    const memDeal = memoryDeals.find(d => d.signing_token === token || d.id === cleanId || d.id === token)
+
+    if (memDeal) {
+      contractData = {
+        id: memDeal.id,
+        contract_number: memDeal.contract_number || `CNT-DEAL-${memDeal.id.slice(0, 8).toUpperCase()}`,
+        title: memDeal.title,
+        status: memDeal.deal_stage === "WON_SPAWNED" ? "SIGNED" : "SENT",
+        currency: memDeal.currency || "INR",
+        total_contract_value: Number(memDeal.target_value || 485000),
+        scope_markdown: memDeal.sow_markdown || "## Scope of Work & Deliverables\n\n- Creative Discovery & Strategic Scoping\n- Design System & Multi-Breakpoint Responsive Screens\n- Interactive Prototype & QA Handoff",
+        terms_and_conditions: memDeal.sop_markdown || "## Standard Legal Terms & Delivery SOP\n\n- **Payment Milestone:** 40% Advance, 30% Milestone 2, 30% Final Handoff\n- **Revision Policy:** 3 rounds of design revision included\n- **IP Ownership:** 100% full intellectual property transfer upon final payment",
+        projects: { name: memDeal.title },
+        clients: {
+          name: memDeal.client_name || "Valued Partner",
+          email: memDeal.email || "",
+          contact_person: memDeal.contact_person || "Client Signatory",
+        },
+        signed_at: memDeal.deal_stage === "WON_SPAWNED" ? new Date().toISOString() : null,
+      }
+    }
+  }
+
+  // 4. If token is completely unrecognized
+  if (!contractData) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-800 p-6">
         <div className="text-center max-w-md">
@@ -32,56 +102,62 @@ export default async function PublicContractSigningPage({
     )
   }
 
-  const isSigned = contract.status === "SIGNED"
+  const isSigned = contractData.status === "SIGNED"
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans py-12 px-4 sm:px-6 relative isolate">
       <main className="max-w-3xl mx-auto space-y-8">
         {/* Header */}
         <header className="flex items-center justify-between border-b border-slate-200 pb-6">
-          <div className="flex items-center gap-2 text-blue-600 font-bold tracking-tight">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">d</div>
-            <span className="text-slate-900">deMONK Studio</span>
+          <div className="flex items-center gap-2 text-primary font-bold tracking-tight">
+            <div className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-sm shadow-sm">
+              d
+            </div>
+            <span className="text-slate-900 font-bold">deMONK Studio OS</span>
           </div>
           <div className="text-right">
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-700">
-              {contract.contract_number}
+            <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700">
+              {contractData.contract_number}
             </span>
           </div>
         </header>
 
         {/* Contract Card */}
-        <div className="bg-white rounded-2xl p-6 sm:p-10 shadow-sm border border-slate-200 space-y-6">
+        <div className="bg-white rounded-2xl p-6 sm:p-10 shadow-lg border border-slate-200 space-y-6">
           <div className="border-b border-slate-100 pb-4">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              {contract.title}
+              {contractData.title}
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Project: {(contract.projects as any)?.name ?? "Client Project"} • Client: {(contract.clients as any)?.name ?? "Valued Partner"}
+            <p className="text-xs text-slate-500 mt-1.5">
+              Project: <strong className="text-slate-700">{(contractData.projects as any)?.name ?? "Client Project"}</strong> • Client: <strong className="text-slate-700">{(contractData.clients as any)?.name ?? "Valued Partner"}</strong>
             </p>
           </div>
 
           {/* Value & Currency Badge */}
           <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
-            <span className="text-sm font-medium text-slate-600">Total Agreed Contract Value:</span>
-            <span className="text-xl font-bold font-mono text-blue-600">
-              {contract.currency} {Number(contract.total_contract_value).toLocaleString('en-IN')}
+            <span className="text-sm font-semibold text-slate-600">Total Agreed Contract Investment:</span>
+            <span className="text-xl font-bold font-mono text-primary">
+              {contractData.currency} {Number(contractData.total_contract_value).toLocaleString('en-IN')}
             </span>
           </div>
 
           {/* Scope of Work */}
           <div className="space-y-2">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">Scope of Work & Deliverables</h2>
+            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
+              Scope of Work &amp; Deliverables
+            </h2>
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 text-xs sm:text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
-              {contract.scope_markdown}
+              {contractData.scope_markdown}
             </div>
           </div>
 
           {/* Terms & Conditions */}
           <div className="space-y-2">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">Standard Legal Terms & IP Policy</h2>
+            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
+              Standard Legal Terms &amp; Delivery SOP
+            </h2>
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-600 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
-              {contract.terms_and_conditions}
+              {contractData.terms_and_conditions}
             </div>
           </div>
 
@@ -90,16 +166,16 @@ export default async function PublicContractSigningPage({
             <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-3">
               <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
               <div>
-                <p className="text-sm font-bold text-emerald-900">Agreement Digitally Executed & Locked</p>
+                <p className="text-sm font-bold text-emerald-900">Agreement Digitally Executed &amp; Locked</p>
                 <p className="text-xs text-emerald-700">
-                  Signed on {new Date(contract.signed_at).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' })}
+                  Signed on {new Date(contractData.signed_at || Date.now()).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' })}
                 </p>
               </div>
             </div>
           ) : (
             <ContractSignerAction
-              contractId={contract.id}
-              contractNumber={contract.contract_number}
+              contractId={contractData.id}
+              contractNumber={contractData.contract_number}
             />
           )}
         </div>

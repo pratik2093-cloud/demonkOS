@@ -31,6 +31,7 @@ export interface DealRecord {
   signing_token?: string
   brief_data?: any
   scope_stages?: any[]
+  sow_markdown?: string
   sop_markdown?: string
   vault_documents: VaultDoc[]
   project_id?: string | null
@@ -148,6 +149,15 @@ export function saveMemoryDeal(deal: DealRecord): DealRecord {
     MEMORY_DEALS.unshift(newDeal)
     return newDeal
   }
+}
+
+export function updateMemoryDeal(id: string, updates: Partial<DealRecord>): DealRecord | undefined {
+  const idx = MEMORY_DEALS.findIndex(d => d.id === id)
+  if (idx >= 0) {
+    MEMORY_DEALS[idx] = { ...MEMORY_DEALS[idx], ...updates, updated_at: new Date().toISOString() }
+    return MEMORY_DEALS[idx]
+  }
+  return undefined
 }
 
 export function deleteMemoryDeal(id: string): boolean {
