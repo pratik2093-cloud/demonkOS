@@ -5,19 +5,37 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { format, addDays, differenceInDays, eachDayOfInterval } from "date-fns"
+import { format, addDays, differenceInDays, eachDayOfInterval, parseISO } from "date-fns"
+import { formatINR } from "@/lib/pricing"
+import {
+  Calendar,
+  Sparkles,
+  Zap,
+  CheckCircle2,
+  Clock,
+  ChevronRight,
+  Flag,
+  Loader2,
+  Sliders,
+  DollarSign,
+} from "lucide-react"
 
-interface Stage {
+export interface Stage {
   id: string
   stage_name: string
   role_name: string
   sort_order: number
+  hrs_per_person?: number
+  num_people?: number
+  hourly_rate?: number
   start_date: string | null
   end_date: string | null
   progress: number
   stage_cost: number
   total_hours: number
+  is_pre_task?: boolean
 }
 
 interface Props {
@@ -25,20 +43,29 @@ interface Props {
   stages: Stage[]
   projectName: string
   role: string
+  invoices?: any[]
+  onStagesChange?: (stages: Stage[]) => void
 }
 
-const formatINR = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 })
-
-export function GanttClient({ projectId, stages: initialStages, projectName, role }: Props) {
+export function GanttClient({
+  projectId,
+  stages: initialStages,
+  projectName,
+  role,
+  invoices = [],
+  onStagesChange,
+}: Props) {
   const [stages, setStages] = useState<Stage[]>(initialStages)
   const [saving, setSaving] = useState<string | null>(null)
-  
-  const DAY_WIDTH = 30 // pixels per day
+  const [isAutoScheduling, setIsAutoScheduling] = useState(false)
+  const [editingStage, setEditingStage] = useState<Stage | null>(null)
+
+  const DAY_WIDTH = 32 // pixels per day
 
   // Calculate global date range
   const { startDate, endDate, days, totalDays, totalCost, overallProgress } = useMemo(() => {
     let minDate = new Date()
-    let maxDate = addDays(new Date(), 30)
+    let maxDate = addDays(new Date(), 45)
 
     let tc = 0
     let totalProg = 0
@@ -52,18 +79,22 @@ export function GanttClient({ projectId, stages: initialStages, projectName, rol
       }
 
       if (s.start_date) {
-        const sd = new Date(s.start_date)
-        if (sd < minDate) minDate = sd
+        try {
+          const sd = new Date(s.start_date)
+          if (!isNaN(sd.getTime()) && sd < minDate) minDate = sd
+        } catch (_) {}
       }
       if (s.end_date) {
-        const ed = new Date(s.end_date)
-        if (ed > maxDate) maxDate = ed
+        try {
+          const ed = new Date(s.end_date)
+          if (!isNaN(ed.getTime()) && ed > maxDate) maxDate = ed
+        } catch (_) {}
       }
     })
 
-    // Pad dates
-    minDate = addDays(minDate, -7)
-    maxDate = addDays(maxDate, 14)
+    // Pad dates for clean scrolling
+    minDate = addDays(minDate, -3)
+    maxDate = addDays(maxDate, 10)
 
     const ds = eachDayOfInterval({ start: minDate, end: maxDate })
     const prog = stagesWithCost > 0 ? Math.round(totalProg / stagesWithCost) : 0
@@ -74,7 +105,7 @@ export function GanttClient({ projectId, stages: initialStages, projectName, rol
       days: ds,
       totalDays: ds.length,
       totalCost: tc,
-      overallProgress: prog
+      overallProgress: prog,
     }
   }, [stages])
 
@@ -82,13 +113,21 @@ export function GanttClient({ projectId, stages: initialStages, projectName, rol
     setSaving(stageId)
     try {
       const res = await fetch(`/api/projects/${projectId}/stages`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stageId, ...updates, startDate: updates.start_date, endDate: updates.end_date })
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          stageId,
+          ...updates,
+          startDate: updates.start_date,
+          endDate: updates.end_date,
+        }),
       })
-      if (!res.ok) throw new Error('Failed to update stage')
+      if (!res.ok) throw new Error("Failed to update stage")
       const updated = await res.json()
-      setStages(prev => prev.map(s => s.id === stageId ? { ...s, ...updated } : s))
+      const nextStages = stages.map(s => (s.id === stageId ? { ...s, ...updated } : s))
+      setStages(nextStages)
+      onStagesChange?.(nextStages)
+      setEditingStage(null)
     } catch (e) {
       console.error(e)
     } finally {
@@ -96,140 +135,236 @@ export function GanttClient({ projectId, stages: initialStages, projectName, rol
     }
   }
 
-  // Today marker
+  // 1-Click Auto-Schedule All Stages sequentially
+  const handleAutoSchedule = async () => {
+    if (stages.length === 0) return
+    setIsAutoScheduling(true)
+
+    let currentDate = new Date()
+    const scheduled = stages.map((s, idx) => {
+      const durationDays = Math.max(3, Math.ceil((s.total_hours || 16) / 8))
+      const stageStart = new Date(currentDate)
+      const stageEnd = addDays(stageStart, durationDays)
+      currentDate = addDays(stageEnd, 1) // next stage starts after
+
+      return {
+        id: s.id,
+        stage_name: s.stage_name,
+        role_name: s.role_name,
+        sort_order: s.sort_order ?? idx,
+        start_date: stageStart.toISOString().split("T")[0],
+        end_date: stageEnd.toISOString().split("T")[0],
+        progress: s.progress || (idx === 0 ? 100 : idx === 1 ? 40 : 0),
+        stage_cost: s.stage_cost,
+        total_hours: s.total_hours,
+      }
+    })
+
+    try {
+      const res = await fetch(`/api/projects/${projectId}/stages`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stages: scheduled }),
+      })
+      if (res.ok) {
+        setStages(scheduled)
+        onStagesChange?.(scheduled)
+      }
+    } catch (err) {
+      console.error("Auto schedule error:", err)
+    } finally {
+      setIsAutoScheduling(false)
+    }
+  }
+
   const today = new Date()
-  const todayOffset = differenceInDays(today, startDate) * DAY_WIDTH
+  const todayOffset = Math.max(0, differenceInDays(today, startDate)) * DAY_WIDTH
 
   return (
-    <div className="flex flex-col border border-border/50 rounded-xl bg-card overflow-hidden shadow-sm">
-      <div className="flex flex-1 overflow-hidden h-[600px]">
-        {/* Left Panel */}
-        <div className="w-[320px] flex-shrink-0 border-r border-border/50 flex flex-col bg-muted/20 z-10">
-          <div className="h-16 flex items-center px-4 border-b border-border/50 text-sm font-semibold text-muted-foreground bg-card">
-            <div className="flex-1">Stage</div>
-            <div className="w-16 text-right">Hours</div>
-            <div className="w-24 text-right">Cost</div>
+    <div className="space-y-4">
+      {/* ── TOP TIMELINE CONTROLS & SUMMARY BANNER ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-md">
+        <div className="flex items-center gap-4">
+          <div className="h-10 w-10 rounded-xl bg-primary/20 text-primary flex items-center justify-center font-bold">
+            <Calendar className="h-5 w-5" />
           </div>
-          <div className="flex-1 overflow-y-auto overflow-x-hidden">
-            {stages.map(stage => (
-              <div key={stage.id} className="h-14 flex items-center px-4 border-b border-border/50 hover:bg-muted/30 transition-colors">
-                <div className="flex-1 truncate pr-2">
-                  <div className="font-medium text-sm truncate">{stage.stage_name}</div>
-                  <div className="text-xs text-muted-foreground truncate">{stage.role_name}</div>
-                </div>
-                <div className="w-16 text-right text-sm text-muted-foreground">{stage.total_hours || 0}</div>
-                <div className="w-24 text-right text-sm">{formatINR(stage.stage_cost || 0)}</div>
-              </div>
-            ))}
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="font-bold text-sm text-foreground">Project Timeline &amp; Milestone Gantt</h3>
+              <Badge className="bg-primary/20 text-primary text-[10px] font-bold">
+                {stages.length} Delivery Stages
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {format(startDate, "MMM d, yyyy")} ➔ {format(endDate, "MMM d, yyyy")} ({totalDays} calendar days)
+            </p>
           </div>
         </div>
 
-        {/* Right Panel (Gantt) */}
-        <div className="flex-1 overflow-auto relative bg-card">
-          {/* Header */}
-          <div className="h-16 border-b border-border/50 flex flex-col sticky top-0 bg-card z-20 w-fit">
-            <div className="flex flex-1">
-              {/* Months */}
-              {(() => {
-                let currentMonth = -1
-                let monthDays = 0
-                const months = []
-                days.forEach((day, i) => {
-                  if (day.getMonth() !== currentMonth) {
-                    if (currentMonth !== -1) {
-                      months.push(<div key={`m-${i}`} className="border-r border-border/50 px-2 py-1 text-xs font-medium text-muted-foreground border-b flex-shrink-0" style={{ width: monthDays * DAY_WIDTH }}>{format(days[i-1], 'MMMM yyyy')}</div>)
-                    }
-                    currentMonth = day.getMonth()
-                    monthDays = 1
-                  } else {
-                    monthDays++
-                  }
-                })
-                if (monthDays > 0) {
-                  months.push(<div key={`m-last`} className="border-r border-border/50 px-2 py-1 text-xs font-medium text-muted-foreground border-b flex-shrink-0" style={{ width: monthDays * DAY_WIDTH }}>{format(days[days.length - 1], 'MMMM yyyy')}</div>)
-                }
-                return months
-              })()}
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            size="sm"
+            onClick={handleAutoSchedule}
+            disabled={isAutoScheduling || stages.length === 0}
+            className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+          >
+            {isAutoScheduling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
+            Auto-Schedule Stages
+          </Button>
+        </div>
+      </div>
+
+      {/* ── MILESTONE INVOICES FLAGS ROW ── */}
+      {invoices.length > 0 && (
+        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center gap-4 overflow-x-auto text-xs hide-scrollbar">
+          <span className="font-mono text-muted-foreground text-[10px] uppercase font-bold shrink-0 flex items-center gap-1">
+            <Flag className="h-3 w-3 text-amber-400" /> Milestone Invoices:
+          </span>
+          {invoices.map((inv, idx) => (
+            <div key={inv.id || idx} className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 shrink-0">
+              <span className="font-bold text-foreground">{inv.milestone_name || `Milestone ${idx + 1}`}</span>
+              <span className="font-mono text-primary font-bold">{formatINR(inv.total_amount || inv.amount)}</span>
+              {inv.due_date && <span className="text-[10px] text-muted-foreground font-mono">Due: {inv.due_date}</span>}
+              <span className={cn("text-[9px] px-1.5 py-0.5 rounded font-bold", inv.status === "PAID" ? "bg-emerald-500/20 text-emerald-400" : "bg-slate-800 text-slate-300")}>
+                {inv.status}
+              </span>
             </div>
-            <div className="flex flex-1">
-              {days.map((day, i) => (
-                <div key={i} className="flex-shrink-0 border-r border-border/50 flex items-center justify-center text-[10px] text-muted-foreground" style={{ width: DAY_WIDTH }}>
-                  {format(day, 'd')}
+          ))}
+        </div>
+      )}
+
+      {/* ── GANTT MAIN CONTAINER ── */}
+      <div className="flex flex-col border border-slate-800 rounded-2xl bg-slate-950 overflow-hidden shadow-xl">
+        <div className="flex flex-1 overflow-hidden h-[540px]">
+          {/* Left Fixed Panel: Stage Names */}
+          <div className="w-[300px] flex-shrink-0 border-r border-slate-800 flex flex-col bg-slate-900/90 z-10">
+            <div className="h-14 flex items-center justify-between px-4 border-b border-slate-800 text-xs font-mono font-bold text-muted-foreground uppercase">
+              <span>Stage &amp; Discipline</span>
+              <span>Hours / Cost</span>
+            </div>
+            <div className="flex-1 overflow-y-auto overflow-x-hidden divide-y divide-slate-800/60">
+              {stages.length === 0 ? (
+                <div className="p-6 text-center text-xs text-muted-foreground">
+                  No stages loaded. Click &quot;Auto-Schedule Stages&quot; or spawn template.
                 </div>
-              ))}
+              ) : (
+                stages.map(stage => {
+                  const isPreTask = stage.stage_name.toLowerCase().includes("pre-project") || stage.stage_name.toLowerCase().includes("business development")
+                  return (
+                    <div
+                      key={stage.id}
+                      onClick={() => setEditingStage(stage)}
+                      className="h-14 flex items-center justify-between px-4 hover:bg-slate-800/50 cursor-pointer transition-colors group"
+                    >
+                      <div className="truncate pr-2">
+                        <div className="font-semibold text-xs text-foreground truncate group-hover:text-primary flex items-center gap-1.5">
+                          {stage.stage_name}
+                          {isPreTask && <span className="text-[9px] bg-amber-500/20 text-amber-400 font-bold px-1 rounded">Pre</span>}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground truncate">{stage.role_name}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-mono text-xs text-primary font-bold">{formatINR(stage.stage_cost || 0)}</div>
+                        <div className="text-[10px] text-muted-foreground font-mono">{stage.total_hours || 0} hrs</div>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
             </div>
           </div>
 
-          {/* Grid & Bars */}
-          <div className="relative w-fit">
-            {/* Background Grid */}
-            <div className="absolute inset-0 flex pointer-events-none">
-              {days.map((_, i) => (
-                <div key={i} className="border-r border-border/20 flex-shrink-0 h-full" style={{ width: DAY_WIDTH }} />
-              ))}
+          {/* Right Horizontally Scrollable Timeline Grid */}
+          <div className="flex-1 overflow-auto relative bg-slate-950">
+            {/* Header: Months & Days */}
+            <div className="h-14 border-b border-slate-800 flex flex-col sticky top-0 bg-slate-900 z-20 w-fit">
+              {/* Days Numbers */}
+              <div className="flex flex-1 items-center">
+                {days.map((d, i) => {
+                  const isToday = differenceInDays(d, today) === 0
+                  return (
+                    <div
+                      key={i}
+                      style={{ width: DAY_WIDTH }}
+                      className={cn(
+                        "h-full flex flex-col items-center justify-center border-r border-slate-800/80 text-[10px] font-mono",
+                        isToday ? "bg-primary/20 text-primary font-bold" : "text-muted-foreground"
+                      )}
+                    >
+                      <span className="text-[9px] uppercase">{format(d, "EEE")[0]}</span>
+                      <span>{format(d, "d")}</span>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
 
-            {/* Today Line */}
-            {today >= startDate && today <= endDate && (
-              <div 
-                className="absolute top-0 bottom-0 border-l-2 border-red-500/50 border-dashed z-10 pointer-events-none"
-                style={{ left: todayOffset + (DAY_WIDTH/2) }}
-              />
-            )}
+            {/* Stage Timeline Bars */}
+            <div className="relative w-fit divide-y divide-slate-800/40 min-h-[460px]">
+              {/* Vertical Red Today Line */}
+              {todayOffset >= 0 && (
+                <div
+                  className="absolute top-0 bottom-0 z-10 w-[2px] bg-red-500 pointer-events-none shadow-[0_0_8px_rgba(239,68,68,0.8)]"
+                  style={{ left: `${todayOffset + DAY_WIDTH / 2}px` }}
+                >
+                  <span className="absolute -top-5 -left-4 text-[9px] font-mono font-bold bg-red-500 text-white px-1.5 py-0.5 rounded shadow">
+                    TODAY
+                  </span>
+                </div>
+              )}
 
-            {/* Stages */}
-            <div className="flex flex-col relative z-20">
               {stages.map(stage => {
-                const sDate = stage.start_date ? new Date(stage.start_date) : null
-                const eDate = stage.end_date ? new Date(stage.end_date) : null
-                const hasDates = sDate && eDate
+                let leftOffset = 0
+                let barWidth = 0
+                let hasDates = false
 
-                let left = 0
-                let width = 100 // default for placeholder
-
-                if (hasDates) {
-                  left = differenceInDays(sDate, startDate) * DAY_WIDTH
-                  width = (differenceInDays(eDate, sDate) + 1) * DAY_WIDTH // inclusive
-                } else {
-                  // Put placeholder in middle somewhere
-                  left = DAY_WIDTH * 14
-                  width = DAY_WIDTH * 5
+                if (stage.start_date && stage.end_date) {
+                  try {
+                    const sDate = new Date(stage.start_date)
+                    const eDate = new Date(stage.end_date)
+                    if (!isNaN(sDate.getTime()) && !isNaN(eDate.getTime())) {
+                      const diffStart = differenceInDays(sDate, startDate)
+                      const diffDays = Math.max(1, differenceInDays(eDate, sDate) + 1)
+                      leftOffset = diffStart * DAY_WIDTH
+                      barWidth = diffDays * DAY_WIDTH
+                      hasDates = true
+                    }
+                  } catch (_) {}
                 }
 
                 return (
-                  <div key={stage.id} className="h-14 border-b border-border/50 relative group flex items-center w-full min-w-max">
-                    <div 
-                      className="absolute left-0 top-1/2 -translate-y-1/2 h-8 px-1"
-                      style={{ transform: `translate(${Math.max(0, left)}px, -50%)`, width: Math.max(width, DAY_WIDTH * 2) }}
-                    >
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <button className={cn(
-                            "w-full h-full rounded-md relative overflow-hidden transition-all text-left group/btn shadow-sm",
-                            hasDates ? "bg-gradient-to-r from-primary/80 to-primary/60 border border-primary/20 hover:from-primary hover:to-primary/80" : "bg-muted border border-dashed border-border/80 hover:border-primary/50 flex items-center justify-center"
-                          )}>
-                            {hasDates ? (
-                              <>
-                                <div className="absolute left-0 top-0 bottom-0 bg-white/20 transition-all" style={{ width: `${stage.progress || 0}%` }} />
-                                <div className="absolute inset-0 px-2 flex items-center justify-between text-xs font-medium text-primary-foreground drop-shadow-sm">
-                                  <span className="truncate pr-2">{stage.stage_name}</span>
-                                  {width > 120 && <span>{stage.progress || 0}%</span>}
-                                </div>
-                              </>
-                            ) : (
-                              <span className="text-xs text-muted-foreground font-medium group-hover/btn:text-foreground transition-colors">Set Dates</span>
-                            )}
-                          </button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-md">
-                          <StageEditor 
-                            stage={stage} 
-                            onSave={(updates) => handleUpdate(stage.id, updates)} 
-                            saving={saving === stage.id} 
-                          />
-                        </DialogContent>
-                      </Dialog>
+                  <div key={stage.id} className="h-14 relative flex items-center">
+                    {/* Background Grid Cells */}
+                    <div className="absolute inset-0 flex pointer-events-none">
+                      {days.map((_, i) => (
+                        <div key={i} style={{ width: DAY_WIDTH }} className="h-full border-r border-slate-800/30" />
+                      ))}
                     </div>
+
+                    {/* Stage Bar */}
+                    {hasDates ? (
+                      <div
+                        onClick={() => setEditingStage(stage)}
+                        style={{ left: `${leftOffset}px`, width: `${barWidth}px` }}
+                        className="absolute h-8 rounded-xl bg-gradient-to-r from-primary/90 to-primary/70 border border-primary/50 text-primary-foreground text-xs font-semibold px-3 flex items-center justify-between cursor-pointer shadow-md hover:brightness-110 transition-all overflow-hidden group"
+                      >
+                        <span className="truncate mr-2 drop-shadow-sm">{stage.stage_name}</span>
+                        <span className="font-mono text-[10px] font-bold shrink-0">{stage.progress || 0}%</span>
+                        {/* Progress fill */}
+                        <div
+                          className="absolute bottom-0 left-0 top-0 bg-white/20 pointer-events-none"
+                          style={{ width: `${stage.progress || 0}%` }}
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setEditingStage(stage)}
+                        className="ml-6 px-3 py-1 rounded-lg border border-dashed border-slate-700 text-muted-foreground hover:text-foreground text-xs hover:border-primary transition-all flex items-center gap-1.5"
+                      >
+                        <Clock className="h-3 w-3 text-primary" /> Click to set start/end dates
+                      </button>
+                    )}
                   </div>
                 )
               })}
@@ -238,69 +373,75 @@ export function GanttClient({ projectId, stages: initialStages, projectName, rol
         </div>
       </div>
 
-      {/* Footer Summary */}
-      <div className="h-12 border-t border-border/50 bg-muted/30 flex items-center px-4 gap-6 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground">Total Span:</span>
-          <span className="font-medium">{totalDays} days</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground">Total Budget:</span>
-          <span className="font-medium">{formatINR(totalCost)}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground">Overall Progress:</span>
-          <div className="w-32 h-2.5 bg-muted rounded-full overflow-hidden flex items-center relative">
-            <div className="absolute top-0 bottom-0 left-0 bg-primary" style={{ width: `${overallProgress}%` }} />
-          </div>
-          <span className="font-medium">{overallProgress}%</span>
-        </div>
-      </div>
-    </div>
-  )
-}
+      {/* ── STAGE DATE & PROGRESS EDIT DIALOG ── */}
+      {editingStage && (
+        <div
+          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={() => setEditingStage(null)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4 text-foreground animate-in zoom-in-95 duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="border-b border-slate-800 pb-3">
+              <h3 className="font-bold text-base">{editingStage.stage_name}</h3>
+              <p className="text-xs text-muted-foreground">{editingStage.role_name} • {editingStage.total_hours || 0} Estimated Hours</p>
+            </div>
 
-function StageEditor({ stage, onSave, saving }: { stage: Stage, onSave: (u: Partial<Stage>) => void, saving: boolean }) {
-  const [sd, setSd] = useState(stage.start_date ? stage.start_date.split('T')[0] : '')
-  const [ed, setEd] = useState(stage.end_date ? stage.end_date.split('T')[0] : '')
-  const [prog, setProg] = useState([stage.progress || 0])
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-muted-foreground mb-1 block">Start Date</Label>
+                  <Input
+                    type="date"
+                    value={editingStage.start_date || ""}
+                    onChange={e => setEditingStage({ ...editingStage, start_date: e.target.value })}
+                    className="h-9 bg-slate-950 border-slate-800 text-xs"
+                  />
+                </div>
+                <div>
+                  <Label className="text-muted-foreground mb-1 block">End Date</Label>
+                  <Input
+                    type="date"
+                    value={editingStage.end_date || ""}
+                    onChange={e => setEditingStage({ ...editingStage, end_date: e.target.value })}
+                    className="h-9 bg-slate-950 border-slate-800 text-xs"
+                  />
+                </div>
+              </div>
 
-  return (
-    <div className="space-y-4">
-      <div>
-        <h4 className="font-medium leading-none mb-1">{stage.stage_name}</h4>
-        <p className="text-sm text-muted-foreground">Update timeline & progress</p>
-      </div>
-      <div className="grid gap-3">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="sd">Start Date</Label>
-            <Input id="sd" type="date" value={sd} onChange={e => setSd(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ed">End Date</Label>
-            <Input id="ed" type="date" value={ed} onChange={e => setEd(e.target.value)} />
+              <div>
+                <div className="flex justify-between mb-1">
+                  <Label className="text-muted-foreground">Stage Progress: {editingStage.progress || 0}%</Label>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={editingStage.progress || 0}
+                  onChange={e => setEditingStage({ ...editingStage, progress: Number(e.target.value) })}
+                  className="w-full accent-primary"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+              <Button variant="ghost" size="sm" onClick={() => setEditingStage(null)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                disabled={!!saving}
+                onClick={() => handleUpdate(editingStage.id, editingStage)}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
+              >
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1" />}
+                Save Schedule
+              </Button>
+            </div>
           </div>
         </div>
-        <div className="space-y-3 pt-2">
-          <div className="flex items-center justify-between">
-            <Label>Progress</Label>
-            <span className="text-sm text-muted-foreground">{prog[0]}%</span>
-          </div>
-          <input type="range" min="0" max="100" step="1" value={prog[0]} onChange={(e) => setProg([parseInt(e.target.value)])} className="w-full accent-primary" />
-        </div>
-      </div>
-      <Button 
-        className="w-full" 
-        onClick={() => onSave({ 
-          start_date: sd || null, 
-          end_date: ed || null, 
-          progress: prog[0] 
-        })}
-        disabled={saving}
-      >
-        {saving ? 'Saving...' : 'Save Changes'}
-      </Button>
+      )}
     </div>
   )
 }

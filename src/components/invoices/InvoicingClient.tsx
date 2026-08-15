@@ -65,6 +65,7 @@ interface Props {
   initialInvoices: Invoice[]
   client: Client | null
   role: string
+  onInvoicesChange?: (invoices: Invoice[]) => void
 }
 
 const STATUS_CONFIG: Record<string, { label: string; variant: string; icon: React.ElementType }> = {
@@ -86,8 +87,16 @@ function isOverdue(inv: Invoice) {
   return new Date().getTime() - new Date(inv.due_date).getTime() > 7 * 24 * 60 * 60 * 1000
 }
 
-export function InvoicingClient({ projectId, quotedPrice, initialInvoices, client, role }: Props) {
+export function InvoicingClient({ projectId, quotedPrice, initialInvoices, client, role, onInvoicesChange }: Props) {
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices)
+
+  const updateInvoicesState = (next: Invoice[] | ((prev: Invoice[]) => Invoice[])) => {
+    setInvoices(prev => {
+      const resolved = typeof next === "function" ? next(prev) : next
+      onInvoicesChange?.(resolved)
+      return resolved
+    })
+  }
   const [selectedCurrency, setSelectedCurrency] = useState<CurrencyCode>("INR")
   const [showForm, setShowForm] = useState(false)
   const [milestoneName, setMilestoneName] = useState("")
@@ -139,7 +148,7 @@ export function InvoicingClient({ projectId, quotedPrice, initialInvoices, clien
         }),
       })
       const data = await res.json()
-      if (data.id) setInvoices(prev => [...prev, { ...data, currency: selectedCurrency }])
+      if (data.id) updateInvoicesState(prev => [...prev, { ...data, currency: selectedCurrency }])
     }
     setSaving(false)
   }
@@ -162,7 +171,7 @@ export function InvoicingClient({ projectId, quotedPrice, initialInvoices, clien
     })
     const data = await res.json()
     if (data.id) {
-      setInvoices(prev => [...prev, { ...data, currency: selectedCurrency }])
+      updateInvoicesState(prev => [...prev, { ...data, currency: selectedCurrency }])
       setShowForm(false)
       setMilestoneName("")
       setAmount("")
@@ -201,7 +210,7 @@ export function InvoicingClient({ projectId, quotedPrice, initialInvoices, clien
       })
 
       if (res.ok) {
-        setInvoices(prev =>
+        updateInvoicesState(prev =>
           prev.map(i =>
             i.id === activePaymentInv.id
               ? {
@@ -237,7 +246,7 @@ export function InvoicingClient({ projectId, quotedPrice, initialInvoices, clien
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: newStatus, paidDate: null }),
     })
-    setInvoices(prev => prev.map(i => (i.id === inv.id ? { ...i, status: newStatus, paid_date: null } : i)))
+    updateInvoicesState(prev => prev.map(i => (i.id === inv.id ? { ...i, status: newStatus, paid_date: null } : i)))
     setUpdatingId(null)
   }
 

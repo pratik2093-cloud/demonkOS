@@ -42,11 +42,13 @@ export function ExpenseTrackerClient({
   quotedPrice,
   initialExpenses,
   role,
+  onExpensesChange,
 }: {
   projectId: string
   quotedPrice: number
   initialExpenses: Expense[]
   role: string
+  onExpensesChange?: (expenses: Expense[]) => void
 }) {
   const router = useRouter()
   const canEdit = ["DIRECTOR", "PM"].includes(role)
@@ -55,6 +57,14 @@ export function ExpenseTrackerClient({
   useEffect(() => {
     setExpenses(initialExpenses)
   }, [initialExpenses])
+
+  const updateExpensesState = (next: Expense[] | ((prev: Expense[]) => Expense[])) => {
+    setExpenses(prev => {
+      const resolved = typeof next === "function" ? next(prev) : next
+      onExpensesChange?.(resolved)
+      return resolved
+    })
+  }
 
   const [showAdd, setShowAdd] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -101,7 +111,7 @@ export function ExpenseTrackerClient({
 
       if (res.ok) {
         const newExpense = await res.json()
-        setExpenses([
+        updateExpensesState([
           {
             ...newExpense,
             amount: inrAmt,
@@ -130,7 +140,7 @@ export function ExpenseTrackerClient({
     if (!confirm("Are you sure you want to delete this expense?")) return
     const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" })
     if (res.ok) {
-      setExpenses(expenses.filter(e => e.id !== id))
+      updateExpensesState(expenses.filter(e => e.id !== id))
       router.refresh()
     }
   }
