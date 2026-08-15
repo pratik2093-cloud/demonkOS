@@ -36,12 +36,23 @@ export async function POST(req: NextRequest) {
 
   const now = new Date().toISOString()
 
+  let finalShareToken = shareToken || "direct"
+  if (!shareToken || shareToken === "direct") {
+    const { data: st } = await supabase
+      .from("client_share_tokens")
+      .select("token")
+      .eq("project_id", projectId)
+      .eq("is_active", true)
+      .maybeSingle()
+    if (st?.token) finalShareToken = st.token
+  }
+
   const { data, error } = await supabase
     .from("client_reviews")
     .insert({
       id: crypto.randomUUID(),
       project_id: projectId,
-      share_token: shareToken || "direct",
+      share_token: finalShareToken,
       asset_id: assetId || null,
       status: status || "PENDING",
       comment: comment.trim(),

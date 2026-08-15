@@ -15,6 +15,8 @@ import { AssetLibraryClient } from "@/components/assets/AssetLibraryClient"
 import { ShareLinkClient } from "@/components/share/ShareLinkClient"
 import { ContractManagerClient } from "@/components/contracts/ContractManagerClient"
 import { ClientReviewPanel } from "@/components/share/ClientReviewPanel"
+import { ProjectDiscussionHub } from "@/components/share/ProjectDiscussionHub"
+import { generateClientCredentials } from "@/lib/client_portal_security"
 import { formatINR } from "@/lib/pricing"
 import {
   FolderKanban,
@@ -427,23 +429,30 @@ export function ProjectDetailMasterClient({
           />
         </TabsContent>
 
-        {/* ── TAB 4: CLIENT & CONTRACTS ── */}
+        {/* ── TAB 4: CLIENT & CONTRACTS & DISCUSSION HUB ── */}
         <TabsContent value="client" className="space-y-6 animate-fade-in mt-0">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <ShareLinkClient
-              projectId={projectState.id}
-              quotedPrice={quotedPrice}
-              clientId={client?.id || null}
-              clientName={client?.name || null}
-              projectName={projectState.name}
-            />
-            <ClientReviewPanel
-              projectId={projectState.id}
-              shareToken="share-demo-token"
-              initialReviews={reviews}
-              isStudioView={true}
-            />
-          </div>
+          <ShareLinkClient
+            projectId={projectState.id}
+            quotedPrice={quotedPrice}
+            clientId={client?.id || null}
+            clientName={client?.name || null}
+            projectName={projectState.name}
+          />
+
+          <ProjectDiscussionHub
+            projectId={projectState.id}
+            projectName={projectState.name}
+            clientName={client?.name || "Client Partner"}
+            shareToken=""
+            stages={stagesState}
+            tasks={tasksState}
+            assets={initialAssets}
+            contracts={contracts}
+            initialReviews={reviews}
+            expectedClientId={generateClientCredentials(projectState.id, client?.id).clientId}
+            expectedAccessCode={generateClientCredentials(projectState.id, client?.id).accessCode}
+          />
+
           <ContractManagerClient
             projectId={projectState.id}
             projectName={projectState.name}
