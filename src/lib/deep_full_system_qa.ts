@@ -251,15 +251,15 @@ export async function runDeepSystemQA() {
   console.log("\n--- 10. Master Discipline Blueprints & M.O.N.K. Process ---")
   const t15 = Date.now()
   const prodTpl = MASTER_TEMPLATES[0]
-  assert("Templates", "Product Design M.O.N.K. Blueprint", prodTpl.stages.length === 4 && prodTpl.stages[0].stageName.includes("Mindful Discovery"), `4 M.O.N.K. stages with hardware DFM & CAD tasks`, `M.O.N.K. stages mismatch`, t15)
+  assert("Templates", "Product Design M.O.N.K. Blueprint", prodTpl.stages.length === 8 && prodTpl.stages[0].stageName.includes("Mindful Discovery"), `8 cross-functional stages with BD, PM, CAD & DFM tasks`, `M.O.N.K. stages mismatch`, t15)
 
   const t16 = Date.now()
   const digTpl = MASTER_TEMPLATES[1]
-  assert("Templates", "Digital Design M.O.N.K. Blueprint", digTpl.stages.length === 4 && digTpl.stages[0].stageName.includes("Mindful Discovery"), `4 M.O.N.K. stages with UX & Figma system tasks`, `M.O.N.K. stages mismatch`, t16)
+  assert("Templates", "Digital Design M.O.N.K. Blueprint", digTpl.stages.length === 8 && digTpl.stages[0].stageName.includes("Mindful Discovery"), `8 cross-functional stages with BD, PM, UX & Dev tasks`, `M.O.N.K. stages mismatch`, t16)
 
   const t17 = Date.now()
   const brandTpl = MASTER_TEMPLATES[2]
-  assert("Templates", "Brand Design M.O.N.K. Blueprint", brandTpl.stages.length === 4 && brandTpl.stages[0].stageName.includes("Mindful Discovery"), `4 M.O.N.K. stages with Semiotics & Vector Logo tasks`, `M.O.N.K. stages mismatch`, t17)
+  assert("Templates", "Brand Design M.O.N.K. Blueprint", brandTpl.stages.length === 8 && brandTpl.stages[0].stageName.includes("Mindful Discovery"), `8 cross-functional stages with BD, PM, Verbal & Logo tasks`, `M.O.N.K. stages mismatch`, t17)
 
   // ─────────────────────────────────────────────────────────────────────────
   // 11. SEQUENTIAL BD & DEAL-FLOW CMS ENGINE

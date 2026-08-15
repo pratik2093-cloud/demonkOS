@@ -295,14 +295,14 @@ export async function runMasterQA() {
   for (const st of SERVICE_TYPES) {
     const tSt = Date.now()
     const generatedStages = getStagesForServiceType(st.value, globalRates)
-    const has4Stages = generatedStages.length === 4
+    const has8Stages = generatedStages.length === 8
     const hasMonkNaming =
-      generatedStages[0].stageName.startsWith("M —") &&
-      generatedStages[1].stageName.startsWith("O —") &&
-      generatedStages[2].stageName.startsWith("N —") &&
-      generatedStages[3].stageName.startsWith("K —")
+      generatedStages[0].stageName.startsWith("M.1") &&
+      generatedStages[2].stageName.startsWith("O.1") &&
+      generatedStages[4].stageName.startsWith("N.1") &&
+      generatedStages[6].stageName.startsWith("K.1")
 
-    check("M.O.N.K. Blueprint", `Service: ${st.label}`, has4Stages && hasMonkNaming, `4 M.O.N.K. Stages (${generatedStages.map(s => s.roleName).join(" → ")})`, tSt)
+    check("M.O.N.K. Blueprint", `Service: ${st.label}`, has8Stages && hasMonkNaming, `8 Cross-Functional Stages (${generatedStages.map(s => s.roleName).slice(0, 4).join(" → ")}...)`, tSt)
   }
 
   // ─────────────────────────────────────────────────────────────────────────
