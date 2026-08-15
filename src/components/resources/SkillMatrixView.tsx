@@ -23,18 +23,12 @@ import {
   Sparkles,
   Search,
   CheckCircle2,
-  Clock,
   UserCheck,
-  Briefcase,
   X,
   Layers,
   Compass,
   Cpu,
   Palette,
-  ShieldCheck,
-  Target,
-  ArrowRight,
-  ChevronRight,
   Award,
 } from "lucide-react"
 import { formatINR } from "@/lib/pricing"
@@ -55,11 +49,6 @@ export function SkillMatrixView({ members = [], projects = [] }: SkillMatrixView
   })
   const [isBooking, setIsBooking] = useState(false)
   const [bookedSuccess, setBookedSuccess] = useState<string | null>(null)
-
-  // Project Capability Matching Tool State
-  const [matchPillar, setMatchPillar] = useState<DesignPillar>("DIGITAL_DESIGN")
-  const [matchCapability, setMatchCapability] = useState<string>("Interaction Design")
-  const [matchLevel, setMatchLevel] = useState<number>(4)
 
   const filteredContractors = contractors.filter(cnt => {
     const matchSearch =
@@ -489,100 +478,7 @@ export function SkillMatrixView({ members = [], projects = [] }: SkillMatrixView
         </TabsContent>
       </Tabs>
 
-      {/* 2. PROJECT CAPABILITY & M.O.N.K. MATCHING CALCULATOR */}
-      <Card className="border-slate-800 bg-slate-900/80 shadow-lg">
-        <CardHeader className="pb-3 border-b border-slate-800/80">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                <Target className="h-4 w-4 text-primary" /> Capability &amp; M.O.N.K. Project Staffing Matcher
-              </CardTitle>
-              <CardDescription>
-                Define project capability requirements to instantly identify who is qualified to own the project
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Matching against:</span>
-              <select
-                value={selectedProjectId}
-                onChange={e => setSelectedProjectId(e.target.value)}
-                className="h-8 text-xs bg-slate-950 border border-slate-800 rounded-md px-2 text-foreground font-semibold"
-              >
-                {projects.length > 0 ? (
-                  projects.map(p => <option key={p.id} value={p.name}>{p.name}</option>)
-                ) : (
-                  <option value="Aether Pro Drone Enclosure & CAD System">Aether Pro Drone Enclosure &amp; CAD System</option>
-                )}
-              </select>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs">Required Discipline Pillar</Label>
-              <select
-                value={matchPillar}
-                onChange={e => setMatchPillar(e.target.value as any)}
-                className="w-full h-8 text-xs bg-slate-950 border border-slate-800 rounded-md px-2 text-foreground"
-              >
-                <option value="DIGITAL_DESIGN">Digital Design</option>
-                <option value="PRODUCT_DESIGN">Product Design</option>
-                <option value="BRAND_DESIGN">Brand Design</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs">Primary Capability</Label>
-              <select
-                value={matchCapability}
-                onChange={e => setMatchCapability(e.target.value)}
-                className="w-full h-8 text-xs bg-slate-950 border border-slate-800 rounded-md px-2 text-foreground"
-              >
-                {matchPillar === "DIGITAL_DESIGN" && DIGITAL_DESIGN_CAPABILITIES.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-                {matchPillar === "PRODUCT_DESIGN" && PRODUCT_DESIGN_CAPABILITIES.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-                {matchPillar === "BRAND_DESIGN" && BRAND_DESIGN_CAPABILITIES.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs">Required Ownership Level</Label>
-              <select
-                value={matchLevel}
-                onChange={e => setMatchLevel(Number(e.target.value))}
-                className="w-full h-8 text-xs bg-slate-950 border border-slate-800 rounded-md px-2 text-foreground font-mono"
-              >
-                <option value={3}>L3 — Own (Can own competency independently)</option>
-                <option value={4}>L4 — Lead (Can lead &amp; guide designers)</option>
-                <option value={5}>L5 — Define (Establishes studio standard)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs uppercase">
-                PJ
-              </div>
-              <div>
-                <span className="font-bold text-sm text-foreground flex items-center gap-2">
-                  Pratik Jagtap <Badge className="bg-primary/20 text-primary text-[10px]">Studio Director</Badge>
-                </span>
-                <span className="text-xs text-muted-foreground block">
-                  Primary: Digital Design · M.O.N.K. Strength: Nonconformist Design (L5) · {matchCapability}: L5 (Define)
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/40 text-xs font-mono">
-                ✅ 100% Qualified to Own Project
-              </Badge>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 3. VETTED CONTRACTOR DIRECTORY */}
+      {/* 2. VETTED CONTRACTOR DIRECTORY */}
       <Card className="border-slate-800 bg-slate-900/80 shadow-lg">
         <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80">
           <div>
