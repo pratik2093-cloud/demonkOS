@@ -25,6 +25,7 @@ import {
   RefreshCw,
   X,
   Plus,
+  GitPullRequest,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -32,6 +33,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { getClientRequests, createClientRequest, ClientRequest } from "@/lib/operations_store"
 
 export interface ProjectStage {
   id: string
@@ -127,12 +129,13 @@ export function ClientPortalWorkspaceClient({
   const [isSubmittingAuth, setIsSubmittingAuth] = useState<boolean>(false)
 
   // Workspace View State
-  const [activeTab, setActiveTab] = useState<"milestones" | "tasks" | "links" | "docs" | "feedback">("milestones")
+  const [activeTab, setActiveTab] = useState<"milestones" | "tasks" | "links" | "docs" | "feedback" | "requests">("milestones")
   const [stages, setStages] = useState<ProjectStage[]>(initialStages)
   const [tasks, setTasks] = useState<ProjectTask[]>(initialTasks)
   const [assets, setAssets] = useState<ProjectAsset[]>(initialAssets)
   const [contracts, setContracts] = useState<ProjectContract[]>(initialContracts)
   const [reviews, setReviews] = useState<ClientReviewItem[]>(initialReviews)
+  const [requests, setRequests] = useState<ClientRequest[]>(() => getClientRequests(project.id))
 
   // Milestone Feedback Modal State
   const [activeReviewStage, setActiveReviewStage] = useState<ProjectStage | null>(null)
@@ -142,6 +145,15 @@ export function ClientPortalWorkspaceClient({
   const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false)
   const [reviewSuccessMsg, setReviewSuccessMsg] = useState<string>("")
   const [reviewErrorMsg, setReviewErrorMsg] = useState<string>("")
+
+  // New Client Request Modal State
+  const [showSubmitReqModal, setShowSubmitReqModal] = useState<boolean>(false)
+  const [reqTitle, setReqTitle] = useState<string>("")
+  const [reqDesc, setReqDesc] = useState<string>("")
+  const [reqPriority, setReqPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "URGENT">("MEDIUM")
+  const [reqDesiredDate, setReqDesiredDate] = useState<string>("")
+  const [isSubmittingReq, setIsSubmittingReq] = useState<boolean>(false)
+  const [reqSuccessMsg, setReqSuccessMsg] = useState<string>("")
 
   // Check persistent session on mount
   useEffect(() => {
@@ -495,6 +507,18 @@ export function ClientPortalWorkspaceClient({
             )}
           >
             <MessageSquare className="w-3.5 h-3.5" /> Feedback Timeline ({reviews.length})
+          </Button>
+
+          <Button
+            variant={activeTab === "requests" ? "default" : "ghost"}
+            size="sm"
+            onClick={() => setActiveTab("requests")}
+            className={cn(
+              "text-xs font-semibold rounded-lg h-9 gap-1.5",
+              activeTab === "requests" ? "bg-primary text-primary-foreground shadow" : "text-slate-400 hover:text-white"
+            )}
+          >
+            <GitPullRequest className="w-3.5 h-3.5" /> Requests &amp; Scope ({requests.length})
           </Button>
         </div>
 
@@ -929,6 +953,68 @@ export function ClientPortalWorkspaceClient({
             </Card>
           </div>
         )}
+
+        {/* ── TAB 6: CLIENT REQUESTS & SCOPE MODIFICATIONS ── */}
+        {activeTab === "requests" && (
+          <div className="space-y-4 animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <GitPullRequest className="w-4 h-4 text-primary" /> Scope Requests &amp; Change Submissions
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Submit functional additions or modification requests directly to the studio engineering team.
+                </p>
+              </div>
+
+              <Button
+                size="sm"
+                onClick={() => setShowSubmitReqModal(true)}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" /> Submit New Request
+              </Button>
+            </div>
+
+            <Card className="border-slate-800 bg-slate-900/80 shadow-lg">
+              <CardContent className="p-4">
+                {requests.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400 space-y-2">
+                    <GitPullRequest className="w-8 h-8 text-primary/40 mx-auto" />
+                    <p className="font-semibold text-white">No Scope Requests Submitted</p>
+                    <p className="text-[11px]">Have a new feature or design modification? Submit a request above.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {requests.map(req => (
+                      <div key={req.id} className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <Badge className={cn("text-[9px] font-mono", req.priority === "HIGH" || req.priority === "URGENT" ? "bg-red-500/20 text-red-400" : "bg-primary/20 text-primary")}>
+                              {req.priority}
+                            </Badge>
+                            <span className="font-bold text-xs text-white">{req.title}</span>
+                          </div>
+                          <Badge
+                            variant={req.status === "INCLUDED" ? "success" : req.status === "CHANGE_REQUEST" ? "warning" : "secondary"}
+                            className="text-[10px]"
+                          >
+                            {req.status?.replace(/_/g, " ")}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-slate-300">{req.description}</p>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-800/80">
+                          <span>Target Date: {req.desired_date || "Flexible"}</span>
+                          <span>Submitted: {new Date(req.created_at).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </main>
 
       {/* Milestone Feedback Modal */}
@@ -1051,6 +1137,141 @@ export function ClientPortalWorkspaceClient({
                 >
                   <Send className="w-3.5 h-3.5" />
                   {isSubmittingReview ? "Recording..." : "Submit Decision"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Submit Client Request Modal */}
+      {showSubmitReqModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setShowSubmitReqModal(false)}
+        >
+          <div
+            className="bg-slate-900 border border-primary/50 shadow-2xl rounded-2xl max-w-lg w-full p-6 space-y-4 text-slate-100"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div>
+                <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                  <GitPullRequest className="w-4 h-4 text-primary" /> Submit Project Request
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Propose functional changes, new screens, CAD updates, or additional scope items
+                </p>
+              </div>
+              <button
+                onClick={() => setShowSubmitReqModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {reqSuccessMsg && (
+              <div className="p-2.5 text-xs bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-md flex items-center gap-2">
+                <Check className="w-4 h-4" />
+                {reqSuccessMsg}
+              </div>
+            )}
+
+            <form
+              onSubmit={async e => {
+                e.preventDefault()
+                if (!reqTitle.trim() || !reqDesc.trim()) return
+                setIsSubmittingReq(true)
+                try {
+                  const res = await fetch("/api/operations/client-requests", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      project_id: project.id,
+                      title: reqTitle.trim(),
+                      description: reqDesc.trim(),
+                      priority: reqPriority,
+                      desired_date: reqDesiredDate || null,
+                      status: "NEW",
+                    }),
+                  })
+                  if (res.ok) {
+                    const created = await res.json()
+                    setRequests(prev => [created, ...prev])
+                    setReqSuccessMsg("Request submitted successfully to studio team!")
+                    setTimeout(() => {
+                      setReqSuccessMsg("")
+                      setShowSubmitReqModal(false)
+                      setReqTitle("")
+                      setReqDesc("")
+                    }, 1500)
+                  }
+                } catch (_) {}
+                setIsSubmittingReq(false)
+              }}
+              className="space-y-4 text-xs"
+            >
+              <div className="space-y-1.5">
+                <Label className="text-slate-300">Request Summary / Title *</Label>
+                <Input
+                  placeholder="e.g. Add quick-release latch to battery cover"
+                  value={reqTitle}
+                  onChange={e => setReqTitle(e.target.value)}
+                  required
+                  className="h-9 text-xs bg-slate-950 border-slate-800"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-slate-300">Detailed Description &amp; Requirements *</Label>
+                <textarea
+                  rows={4}
+                  placeholder="Describe what needs to be designed, modified, or delivered..."
+                  value={reqDesc}
+                  onChange={e => setReqDesc(e.target.value)}
+                  required
+                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-primary resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-slate-300">Priority Level</Label>
+                  <select
+                    value={reqPriority}
+                    onChange={e => setReqPriority(e.target.value as any)}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-800 bg-slate-950 text-white text-xs"
+                  >
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                    <option value="URGENT">Urgent</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-slate-300">Desired Completion Date</Label>
+                  <Input
+                    type="date"
+                    value={reqDesiredDate}
+                    onChange={e => setReqDesiredDate(e.target.value)}
+                    className="h-9 text-xs bg-slate-950 border-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setShowSubmitReqModal(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isSubmittingReq}
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {isSubmittingReq ? "Submitting..." : "Submit Request"}
                 </Button>
               </div>
             </form>

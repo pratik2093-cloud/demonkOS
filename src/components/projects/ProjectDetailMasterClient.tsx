@@ -16,7 +16,29 @@ import { ShareLinkClient } from "@/components/share/ShareLinkClient"
 import { ContractManagerClient } from "@/components/contracts/ContractManagerClient"
 import { ClientReviewPanel } from "@/components/share/ClientReviewPanel"
 import { ProjectDiscussionHub } from "@/components/share/ProjectDiscussionHub"
+import { ProjectActivityTimeline } from "@/components/projects/ProjectActivityTimeline"
+import { ChangeRequestModal } from "@/components/projects/ChangeRequestModal"
+import { ProjectRetrospectiveView } from "@/components/projects/ProjectRetrospectiveView"
+import { ProjectBenchmarkCard } from "@/components/projects/ProjectBenchmarkCard"
 import { generateClientCredentials } from "@/lib/client_portal_security"
+import {
+  calculateProjectHealth,
+  calculateScopeVariance,
+  calculateCommercialSnapshot,
+} from "@/lib/project_intelligence"
+import {
+  getChangeRequests,
+  getProjectRisks,
+  getProjectDecisions,
+  getProjectRetrospective,
+  createProjectRisk,
+  createProjectDecision,
+  saveProjectRetrospective,
+  ChangeRequest,
+  ProjectRisk,
+  ProjectDecision,
+  ProjectRetrospective,
+} from "@/lib/operations_store"
 import { formatINR } from "@/lib/pricing"
 import {
   FolderKanban,
@@ -38,6 +60,12 @@ import {
   Shield,
   ChevronDown,
   Zap,
+  Activity,
+  GitPullRequest,
+  ShieldAlert,
+  Plus,
+  XCircle,
+  HelpCircle,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -75,7 +103,12 @@ export function ProjectDetailMasterClient({
   initialTab = "overview",
 }: Props) {
   const [activeTab, setActiveTab] = useState<string>(initialTab)
+  const [overviewSubTab, setOverviewSubTab] = useState<"TIMELINE" | "CR" | "RISKS" | "DECISIONS" | "BENCHMARKS" | "RETRO">("TIMELINE")
   const [showPricingWaterfall, setShowPricingWaterfall] = useState(false)
+  const [showHealthModal, setShowHealthModal] = useState(false)
+  const [showCrModal, setShowCrModal] = useState(false)
+  const [showAddRiskModal, setShowAddRiskModal] = useState(false)
+  const [showAddDecisionModal, setShowAddDecisionModal] = useState(false)
 
   // ── Mutable Live State Synchronized Across All Tabs ──
   const [projectState, setProjectState] = useState(project)
@@ -87,23 +120,104 @@ export function ProjectDetailMasterClient({
   const [expensesState, setExpensesState] = useState<Expense[]>(initialExpenses)
   const [assetsState, setAssetsState] = useState<any[]>(initialAssets)
 
-  // ── Dynamic Live KPI Calculations ──
-  const quotedPrice = Number(projectState.quoted_price || 485000)
-  const totalInvoiced = invoicesState.reduce((sum, inv) => sum + Number(inv.total_amount || inv.amount || 0), 0)
-  const totalPaid = invoicesState
-    .filter(i => i.status === "PAID")
-    .reduce((sum, inv) => sum + Number(inv.total_amount || inv.amount || 0), 0)
-  const outstanding = Math.max(0, quotedPrice - totalPaid)
-  const totalExpenses = expensesState.reduce((sum, exp) => sum + Number(exp.amount || 0), 0)
-  const netMargin = quotedPrice - totalExpenses
-  const marginPct = quotedPrice > 0 ? Math.round((netMargin / quotedPrice) * 100) : 35
+  // ── Operations Stores State ──
+  const [changeRequestsState, setChangeRequestsState] = useState<ChangeRequest[]>(getChangeRequests(project.id))
+  const [risksState, setRisksState] = useState<ProjectRisk[]>(getProjectRisks(project.id))
+  const [decisionsState, setDecisionsState] = useState<ProjectDecision[]>(getProjectDecisions(project.id))
+  const [retrospectiveState, setRetrospectiveState] = useState<ProjectRetrospective | null>(getProjectRetrospective(project.id))
 
+  // New Risk Form State
+  const [newRiskTitle, setNewRiskTitle] = useState("")
+  const [newRiskDesc, setNewRiskDesc] = useState("")
+  const [newRiskSeverity, setNewRiskSeverity] = useState<"LOW" | "MEDIUM" | "HIGH" | "CRITICAL">("MEDIUM")
+  const [newRiskMitigation, setNewRiskMitigation] = useState("")
+
+  // New Decision Form State
+  const [newDecTitle, setNewDecTitle] = useState("")
+  const [newDecDesc, setNewDecDesc] = useState("")
+  const [newDecImpact, setNewDecImpact] = useState("")
+
+  // ── Deterministic Operations Intelligence Calculations ──
+  const healthResult = calculateProjectHealth({
+    project: projectState,
+    stages: stagesState,
+    tasks: tasksState,
+    invoices: invoicesState,
+    expenses: expensesState,
+    reviews,
+  })
+
+  const scopeResult = calculateScopeVariance({
+    project: projectState,
+    stages: stagesState,
+    tasks: tasksState,
+    usedRevisions: 2,
+  })
+
+  const commercialResult = calculateCommercialSnapshot({
+    project: projectState,
+    tasks: tasksState,
+    invoices: invoicesState,
+    expenses: expensesState,
+  })
+
+  const quotedPrice = commercialResult.quotedPrice
   const totalTasksCount = tasksState.length
   const completedTasksCount = tasksState.filter(t => t.status === "DONE").length
-  const progressPct =
-    totalTasksCount > 0 ? Math.round((completedTasksCount / totalTasksCount) * 100) : 0
-
+  const progressPct = totalTasksCount > 0 ? Math.round((completedTasksCount / totalTasksCount) * 100) : 0
   const currentStage = stagesState[0]?.stage_name || "Discovery & Scoping"
+
+  const handleCrCreated = (newCr: ChangeRequest) => {
+    setChangeRequestsState(prev => [newCr, ...prev])
+    // If approved or drafted, adjust project price and tasks
+    if (newCr.additional_cost > 0) {
+      setProjectState((prev: any) => ({
+        ...prev,
+        quoted_price: Number(prev.quoted_price || 0) + newCr.additional_cost,
+      }))
+    }
+  }
+
+  const handleCreateRisk = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newRiskTitle.trim()) return
+    const created = createProjectRisk({
+      project_id: projectState.id,
+      title: newRiskTitle.trim(),
+      description: newRiskDesc.trim() || "Operational delivery risk",
+      probability: "MEDIUM",
+      impact: "HIGH",
+      severity: newRiskSeverity,
+      owner: role === "DIRECTOR" ? "Director" : "PM",
+      mitigation: newRiskMitigation.trim() || "Regular PM checkpoint",
+      status: "OPEN",
+      due_date: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
+    })
+    setRisksState(prev => [created, ...prev])
+    setShowAddRiskModal(false)
+    setNewRiskTitle("")
+    setNewRiskDesc("")
+    setNewRiskMitigation("")
+  }
+
+  const handleCreateDecision = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newDecTitle.trim()) return
+    const created = createProjectDecision({
+      project_id: projectState.id,
+      title: newDecTitle.trim(),
+      description: newDecDesc.trim() || "Architecture decision",
+      decision_date: new Date().toISOString().split("T")[0],
+      decision_owner: role === "DIRECTOR" ? "Pratik Jagtap (Director)" : "PM",
+      participants: ["Director", "PM", "Design Lead"],
+      impact: newDecImpact.trim() || "Project architecture & delivery baseline",
+    })
+    setDecisionsState(prev => [created, ...prev])
+    setShowAddDecisionModal(false)
+    setNewDecTitle("")
+    setNewDecDesc("")
+    setNewDecImpact("")
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -116,6 +230,13 @@ export function ProjectDetailMasterClient({
           <ArrowLeft className="h-4 w-4" /> Back to All Projects
         </Link>
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => setShowCrModal(true)}
+            className="h-8 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md"
+          >
+            <GitPullRequest className="h-3.5 w-3.5" /> + Change Request
+          </Button>
           <ContextualAddMenu context="PROJECT" projectId={projectState.id} />
           <Button
             size="sm"
@@ -140,8 +261,11 @@ export function ProjectDetailMasterClient({
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
                 {projectState.name}
               </h1>
-              <Badge className="bg-primary/20 text-primary border-primary/30 text-xs px-3 py-1 font-bold">
-                {projectState.status || "IN_PROGRESS"}
+              <Badge
+                variant={healthResult.status === "HEALTHY" ? "success" : healthResult.status === "AT_RISK" ? "warning" : "destructive"}
+                className="text-xs px-3 py-1 font-bold"
+              >
+                ● Health: {healthResult.score}/100 ({healthResult.status.replace("_", " ")})
               </Badge>
               <Badge variant="outline" className="text-xs border-slate-700 text-muted-foreground">
                 {projectState.service_type || "DIGITAL_PRODUCT"}
@@ -171,6 +295,40 @@ export function ProjectDetailMasterClient({
         </div>
       </div>
 
+      {/* ── SCOPE CREEP DETECTION BANNER ── */}
+      {scopeResult.isCreeping && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in text-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+              <AlertTriangle className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="font-bold text-amber-400 block text-xs">⚠ SCOPE EXPANSION DETECTED</span>
+              <p className="text-foreground/80 text-[11px]">
+                {scopeResult.warnings.join(" ")}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              onClick={() => setShowCrModal(true)}
+              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-7 px-3"
+            >
+              + Create Change Request
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setOverviewSubTab("CR")}
+              className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10 text-xs h-7 px-2.5"
+            >
+              Review Scope
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* ── MASTER 6-TAB OPERATING CONTAINER ── */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="bg-slate-900 border border-slate-800 p-1 rounded-2xl flex flex-wrap h-auto gap-1">
@@ -194,123 +352,114 @@ export function ProjectDetailMasterClient({
           </TabsTrigger>
         </TabsList>
 
-        {/* ── TAB 1: OVERVIEW & SCOPING (DYNAMIC LIVE KPIs) ── */}
+        {/* ── TAB 1: OVERVIEW & SCOPING (OPERATIONS INTELLIGENCE) ── */}
         <TabsContent value="overview" className="space-y-6 animate-fade-in mt-0">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Project Delivery Health */}
+            {/* 1. Project Health Score Card */}
             <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" /> Delivery Health &amp; Stage
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 text-xs">
-                <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Current Phase:</span>
-                    <span className="font-semibold text-foreground">{currentStage}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Stages Count:</span>
-                    <span className="font-semibold text-foreground">{stagesState.length} Stages</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Health Rating:</span>
-                    <span className="text-emerald-400 font-bold">● Healthy (On Track)</span>
-                  </div>
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold text-muted-foreground uppercase flex items-center gap-1.5">
+                    <Activity className="h-3.5 w-3.5 text-primary" /> Project Health Score
+                  </CardTitle>
+                  <Badge
+                    variant={healthResult.status === "HEALTHY" ? "success" : healthResult.status === "AT_RISK" ? "warning" : "destructive"}
+                    className="text-[10px] font-bold px-2 py-0.5"
+                  >
+                    {healthResult.status.replace("_", " ")}
+                  </Badge>
                 </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Task Completion Progress</span>
-                    <span className="font-mono font-bold text-foreground">
-                      {completedTasksCount} / {totalTasksCount} ({progressPct}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${progressPct}%` }} />
-                  </div>
-                </div>
-
-                <Button
-                  size="sm"
-                  onClick={() => setActiveTab("work")}
-                  className="w-full bg-slate-800 hover:bg-slate-700 text-foreground font-semibold text-xs flex items-center justify-center gap-1.5"
-                >
-                  <FolderKanban className="h-3.5 w-3.5 text-primary" /> View Work &amp; Tasks ➔
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Financial Overview Card */}
-            <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                  <DollarSign className="h-4 w-4 text-primary" /> Commercials &amp; Cashflow
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 text-xs">
-                <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Contract Quoted:</span>
-                    <span className="font-mono font-bold text-primary">{formatINR(quotedPrice)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Invoiced Amount:</span>
-                    <span className="font-mono font-bold text-foreground">{formatINR(totalInvoiced)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Paid Collections:</span>
-                    <span className="font-mono font-bold text-emerald-400">{formatINR(totalPaid)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Outstanding Due:</span>
-                    <span className="font-mono font-bold text-destructive">{formatINR(outstanding)}</span>
-                  </div>
-                </div>
-
-                <Button
-                  size="sm"
-                  onClick={() => setActiveTab("finance")}
-                  className="w-full bg-slate-800 hover:bg-slate-700 text-foreground font-semibold text-xs flex items-center justify-center gap-1.5"
-                >
-                  <DollarSign className="h-3.5 w-3.5 text-emerald-400" /> Manage Invoices &amp; Expenses ➔
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Quick Actions & Timeline Sync Card */}
-            <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                  <Zap className="h-4 w-4 text-amber-400" /> Rapid Studio Actions
-                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-black font-mono text-foreground">{healthResult.score}</span>
+                  <span className="text-xs text-muted-foreground font-mono">/ 100</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800 text-[11px]">
+                  <div><span className="text-muted-foreground">Schedule: </span><span className="font-bold text-foreground">{healthResult.signals.scheduleScore}%</span></div>
+                  <div><span className="text-muted-foreground">Hours Burn: </span><span className="font-bold text-foreground">{healthResult.signals.hoursConsumptionPct}%</span></div>
+                  <div><span className="text-muted-foreground">Scope Exp: </span><span className={healthResult.signals.scopeVariancePct > 10 ? "text-amber-400 font-bold" : "text-foreground font-bold"}>+{healthResult.signals.scopeVariancePct}%</span></div>
+                  <div><span className="text-muted-foreground">Tasks Done: </span><span className="font-bold text-foreground">{healthResult.signals.taskCompletionPct}%</span></div>
+                </div>
+
                 <Button
-                  onClick={() => setActiveTab("timeline")}
-                  className="w-full justify-between bg-slate-950/80 border border-slate-800 hover:bg-slate-800 text-foreground font-semibold text-xs h-10"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowHealthModal(true)}
+                  className="w-full h-7 text-[11px] font-semibold border-slate-700 hover:text-primary"
                 >
-                  <span className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-primary" /> Auto-Schedule Milestones
+                  {healthResult.deductions.length > 0 ? `View ${healthResult.deductions.length} Issues ➔` : "View Health Breakdown ➔"}
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* 2. Commercial Snapshot Card */}
+            <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold text-muted-foreground uppercase flex items-center gap-1.5">
+                    <DollarSign className="h-3.5 w-3.5 text-primary" /> Commercial Snapshot
+                  </CardTitle>
+                  <Badge
+                    variant={commercialResult.isMarginDeclining ? "destructive" : "success"}
+                    className="text-[10px] font-bold px-2 py-0.5"
+                  >
+                    {commercialResult.actualMarginPct}% Margin ({commercialResult.marginVariancePct > 0 ? `+${commercialResult.marginVariancePct}%` : `${commercialResult.marginVariancePct}%`})
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div><span className="text-muted-foreground">Quoted: </span><span className="font-mono font-bold text-primary">{formatINR(commercialResult.quotedPrice)}</span></div>
+                  <div><span className="text-muted-foreground">Collected: </span><span className="font-mono font-bold text-emerald-400">{formatINR(commercialResult.totalPaid)}</span></div>
+                  <div><span className="text-muted-foreground">Outstanding: </span><span className="font-mono font-bold text-amber-400">{formatINR(commercialResult.outstanding)}</span></div>
+                  <div><span className="text-muted-foreground">Actual Cost: </span><span className="font-mono font-bold text-foreground">{formatINR(commercialResult.totalActualCost)}</span></div>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setActiveTab("finance")}
+                  className="w-full h-7 text-[11px] font-semibold border-slate-700 hover:text-emerald-400 mt-1"
+                >
+                  Manage Invoices &amp; Costs ➔
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* 3. Rapid Studio Actions Card */}
+            <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-bold text-muted-foreground uppercase flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 text-amber-400" /> Operational Short-Cuts
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                <Button
+                  onClick={() => setShowCrModal(true)}
+                  className="w-full justify-between bg-slate-950/80 border border-slate-800 hover:bg-slate-800 text-foreground font-semibold text-xs h-8"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <GitPullRequest className="h-3.5 w-3.5 text-purple-400" /> Draft Change Request
                   </span>
                   <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                 </Button>
                 <Button
-                  onClick={() => setActiveTab("client")}
-                  className="w-full justify-between bg-slate-950/80 border border-slate-800 hover:bg-slate-800 text-foreground font-semibold text-xs h-10"
+                  onClick={() => setShowAddRiskModal(true)}
+                  className="w-full justify-between bg-slate-950/80 border border-slate-800 hover:bg-slate-800 text-foreground font-semibold text-xs h-8"
                 >
-                  <span className="flex items-center gap-2">
-                    <Shield className="h-4 w-4 text-emerald-400" /> Client E-Sign &amp; Review
+                  <span className="flex items-center gap-1.5">
+                    <ShieldAlert className="h-3.5 w-3.5 text-red-400" /> Log Project Risk
                   </span>
                   <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                 </Button>
                 <Button
-                  onClick={() => setActiveTab("files")}
-                  className="w-full justify-between bg-slate-950/80 border border-slate-800 hover:bg-slate-800 text-foreground font-semibold text-xs h-10"
+                  onClick={() => setShowAddDecisionModal(true)}
+                  className="w-full justify-between bg-slate-950/80 border border-slate-800 hover:bg-slate-800 text-foreground font-semibold text-xs h-8"
                 >
-                  <span className="flex items-center gap-2">
-                    <FolderOpen className="h-4 w-4 text-blue-400" /> Project Assets &amp; Figma
+                  <span className="flex items-center gap-1.5">
+                    <FileText className="h-3.5 w-3.5 text-amber-400" /> Record Decision
                   </span>
                   <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                 </Button>
@@ -318,86 +467,257 @@ export function ProjectDetailMasterClient({
             </Card>
           </div>
 
-          {/* Mathematical Scoping & Profitability Engine */}
-          <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                    <TrendingUp className="h-4 w-4 text-primary" /> Studio Profitability &amp; Scoping Model
-                  </CardTitle>
-                  <CardDescription>Real-time profitability margin and pricing waterfall</CardDescription>
-                </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setShowPricingWaterfall(!showPricingWaterfall)}
-                  className="text-xs text-primary font-semibold hover:bg-slate-800 flex items-center gap-1"
+          {/* ── OVERVIEW SUB-SECTIONS NAVIGATION ── */}
+          <div className="space-y-4 pt-2">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto">
+                <button
+                  onClick={() => setOverviewSubTab("TIMELINE")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5",
+                    overviewSubTab === "TIMELINE" ? "bg-primary text-primary-foreground" : "bg-slate-900 text-muted-foreground hover:text-foreground"
+                  )}
                 >
-                  {showPricingWaterfall ? "Hide Scoping Engine" : "View Scoping Engine"}
-                  <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showPricingWaterfall && "rotate-180")} />
-                </Button>
+                  <Activity className="h-3.5 w-3.5" /> Activity Feed
+                </button>
+                <button
+                  onClick={() => setOverviewSubTab("CR")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5",
+                    overviewSubTab === "CR" ? "bg-primary text-primary-foreground" : "bg-slate-900 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <GitPullRequest className="h-3.5 w-3.5" /> Change Requests ({changeRequestsState.length})
+                </button>
+                <button
+                  onClick={() => setOverviewSubTab("RISKS")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5",
+                    overviewSubTab === "RISKS" ? "bg-primary text-primary-foreground" : "bg-slate-900 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" /> Risk Register ({risksState.length})
+                </button>
+                <button
+                  onClick={() => setOverviewSubTab("DECISIONS")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5",
+                    overviewSubTab === "DECISIONS" ? "bg-primary text-primary-foreground" : "bg-slate-900 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <FileText className="h-3.5 w-3.5" /> Decision Log ({decisionsState.length})
+                </button>
+                <button
+                  onClick={() => setOverviewSubTab("BENCHMARKS")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5",
+                    overviewSubTab === "BENCHMARKS" ? "bg-primary text-primary-foreground" : "bg-slate-900 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <TrendingUp className="h-3.5 w-3.5" /> Benchmarks
+                </button>
+                <button
+                  onClick={() => setOverviewSubTab("RETRO")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5",
+                    overviewSubTab === "RETRO" ? "bg-primary text-primary-foreground" : "bg-slate-900 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-amber-400" /> Retrospective
+                </button>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <span className="text-muted-foreground block text-[10px]">Quoted Value</span>
-                  <span className="font-mono font-bold text-primary text-sm">{formatINR(quotedPrice)}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <span className="text-muted-foreground block text-[10px]">Actual Expenses</span>
-                  <span className="font-mono font-bold text-foreground text-sm">{formatINR(totalExpenses)}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <span className="text-muted-foreground block text-[10px]">Net Studio Margin</span>
-                  <span className="font-mono font-bold text-emerald-400 text-sm">{formatINR(netMargin)}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <span className="text-muted-foreground block text-[10px]">Margin Pct</span>
-                  <span className="font-mono font-bold text-emerald-400 text-sm">{marginPct}%</span>
-                </div>
-              </div>
+            </div>
 
-              {/* Collapsible Scoping Engine */}
-              {showPricingWaterfall && (
-                <div className="p-4 rounded-xl bg-slate-950/90 border border-slate-800 space-y-3 animate-fade-in text-xs">
-                  <h4 className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-primary" /> Mathematical Scoping &amp; Pricing Waterfall
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-[11px]">
-                    <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-0.5">
-                      <span className="text-muted-foreground block">1. Direct Labour Cost</span>
-                      <span className="font-mono font-bold text-foreground">
-                        {formatINR(Math.round(quotedPrice * 0.65))}
-                      </span>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-0.5">
-                      <span className="text-muted-foreground block">2. Target Profit Margin (25%)</span>
-                      <span className="font-mono font-bold text-emerald-400">
-                        {formatINR(Math.round(quotedPrice * 0.25))}
-                      </span>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-0.5">
-                      <span className="text-muted-foreground block">3. Studio Overhead (5%)</span>
-                      <span className="font-mono font-bold text-foreground">
-                        {formatINR(Math.round(quotedPrice * 0.05))}
-                      </span>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-0.5">
-                      <span className="text-muted-foreground block">4. Risk Buffer (10%)</span>
-                      <span className="font-mono font-bold text-amber-400">
-                        {formatINR(Math.round(quotedPrice * 0.1))}
-                      </span>
-                    </div>
+            {/* SUBTAB 1: ACTIVITY TIMELINE */}
+            {overviewSubTab === "TIMELINE" && (
+              <ProjectActivityTimeline
+                projectId={projectState.id}
+                tasks={tasksState}
+                invoices={invoicesState}
+                reviews={reviews}
+                changeRequests={changeRequestsState}
+                risks={risksState}
+                decisions={decisionsState}
+              />
+            )}
+
+            {/* SUBTAB 2: CHANGE REQUESTS */}
+            {overviewSubTab === "CR" && (
+              <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
+                <CardHeader className="py-3 px-4 border-b border-slate-800 bg-slate-950/60 flex flex-row items-center justify-between space-y-0 rounded-t-xl">
+                  <div>
+                    <CardTitle className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <GitPullRequest className="h-4 w-4 text-purple-400" /> Formal Scope Change Requests
+                    </CardTitle>
+                    <CardDescription className="text-[11px] text-muted-foreground">
+                      Quantified contractual modifications with budget &amp; schedule impact
+                    </CardDescription>
                   </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                  <Button
+                    size="sm"
+                    onClick={() => setShowCrModal(true)}
+                    className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs h-7 px-3"
+                  >
+                    + Draft CR
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-4">
+                  {changeRequestsState.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground space-y-2">
+                      <GitPullRequest className="h-6 w-6 text-purple-400/40 mx-auto" />
+                      <p>No change requests recorded for this project yet.</p>
+                      <Button size="sm" variant="outline" onClick={() => setShowCrModal(true)} className="text-xs">
+                        Create First Change Request
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {changeRequestsState.map(cr => (
+                        <div key={cr.id} className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
+                              <Badge className="bg-purple-500/20 text-purple-300 font-mono text-[10px]">
+                                {cr.request_id}
+                              </Badge>
+                              <span className="font-bold text-xs text-foreground">{cr.title}</span>
+                            </div>
+                            <Badge
+                              variant={cr.status === "APPROVED" ? "success" : cr.status === "REJECTED" ? "destructive" : "warning"}
+                              className="text-[10px]"
+                            >
+                              {cr.status}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{cr.description}</p>
+                          <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800/80 flex-wrap gap-2 text-muted-foreground">
+                            <div><span className="text-foreground font-semibold">Impact: </span>+{cr.additional_hours}h · +{formatINR(cr.additional_cost)} · +{cr.timeline_impact_days} days</div>
+                            <div><span className="text-foreground font-semibold">Requested By: </span>{cr.requested_by} ({cr.date})</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* SUBTAB 3: RISK REGISTER */}
+            {overviewSubTab === "RISKS" && (
+              <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
+                <CardHeader className="py-3 px-4 border-b border-slate-800 bg-slate-950/60 flex flex-row items-center justify-between space-y-0 rounded-t-xl">
+                  <div>
+                    <CardTitle className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <ShieldAlert className="h-4 w-4 text-red-400" /> Project Delivery Risk Register
+                    </CardTitle>
+                    <CardDescription className="text-[11px] text-muted-foreground">
+                      Proactive tracking of technical, vendor, schedule, and client friction
+                    </CardDescription>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => setShowAddRiskModal(true)}
+                    className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs h-7 px-3"
+                  >
+                    + Log Risk
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-4">
+                  {risksState.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground">
+                      No open risks logged. Project delivery is on track.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {risksState.map(r => (
+                        <div key={r.id} className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
+                              <Badge className={cn("text-[9px] font-mono", r.severity === "HIGH" || r.severity === "CRITICAL" ? "bg-red-500/20 text-red-400" : "bg-amber-500/20 text-amber-400")}>
+                                {r.severity} SEVERITY
+                              </Badge>
+                              <span className="font-bold text-xs text-foreground">{r.title}</span>
+                            </div>
+                            <span className="text-[10px] text-muted-foreground font-mono">Owner: {r.owner}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{r.description}</p>
+                          <div className="p-2 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] text-emerald-400">
+                            <span className="font-bold text-muted-foreground">Mitigation: </span>{r.mitigation}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* SUBTAB 4: DECISION LOG */}
+            {overviewSubTab === "DECISIONS" && (
+              <Card className="border-slate-800 bg-slate-900/60 shadow-lg">
+                <CardHeader className="py-3 px-4 border-b border-slate-800 bg-slate-950/60 flex flex-row items-center justify-between space-y-0 rounded-t-xl">
+                  <div>
+                    <CardTitle className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <FileText className="h-4 w-4 text-amber-400" /> Project Decision Log
+                    </CardTitle>
+                    <CardDescription className="text-[11px] text-muted-foreground">
+                      Auditable record of architectural, technical, and commercial decisions
+                    </CardDescription>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => setShowAddDecisionModal(true)}
+                    className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-7 px-3"
+                  >
+                    + Record Decision
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-4">
+                  {decisionsState.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground">
+                      No architectural decisions recorded yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {decisionsState.map(d => (
+                        <div key={d.id} className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="font-bold text-xs text-foreground">{d.title}</span>
+                            <span className="text-[10px] text-muted-foreground font-mono">{d.decision_date} · By {d.decision_owner}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{d.description}</p>
+                          <div className="text-[11px] text-primary pt-0.5">
+                            <span className="font-bold text-muted-foreground">Impact: </span>{d.impact}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* SUBTAB 5: HISTORICAL BENCHMARKS */}
+            {overviewSubTab === "BENCHMARKS" && (
+              <ProjectBenchmarkCard serviceType={projectState.service_type || "INDUSTRIAL_DESIGN"} />
+            )}
+
+            {/* SUBTAB 6: RETROSPECTIVE */}
+            {overviewSubTab === "RETRO" && (
+              <ProjectRetrospectiveView
+                projectId={projectState.id}
+                projectName={projectState.name}
+                quotedPrice={quotedPrice}
+                totalEstimatedHours={commercialResult.expectedLaborCost / 1200}
+                totalActualHours={commercialResult.actualLaborCost / 1200}
+                totalStagesCount={stagesState.length}
+                retrospective={retrospectiveState}
+                onSave={saved => setRetrospectiveState(saved)}
+              />
+            )}
+          </div>
         </TabsContent>
 
-        {/* ── TAB 2: WORK (3-LEVEL TASK HIERARCHY WITH PRE-TASKS) ── */}
+        {/* ── TAB 2: WORK (3-LEVEL TASK HIERARCHY) ── */}
         <TabsContent value="work" className="space-y-4 animate-fade-in mt-0">
           <TaskTreeClient
             projectId={projectState.id}
@@ -449,41 +769,47 @@ export function ProjectDetailMasterClient({
             assets={initialAssets}
             contracts={contracts}
             initialReviews={reviews}
-            expectedClientId={generateClientCredentials(projectState.id, client?.id).clientId}
-            expectedAccessCode={generateClientCredentials(projectState.id, client?.id).accessCode}
+            expectedClientId={generateClientCredentials(projectState.name, client?.name || "Client Partner").clientId}
+            expectedAccessCode={generateClientCredentials(projectState.name, client?.name || "Client Partner").accessCode}
+          />
+
+          <ClientReviewPanel
+            projectId={projectState.id}
+            shareToken=""
+            initialReviews={reviews}
+            isStudioView={true}
           />
 
           <ContractManagerClient
             projectId={projectState.id}
             projectName={projectState.name}
             quotedPrice={quotedPrice}
-            clientId={client?.id || null}
             initialContracts={contracts}
             role={role}
+            clientId={client?.id || null}
           />
         </TabsContent>
 
-        {/* ── TAB 5: FINANCE & INVOICES ── */}
+        {/* ── TAB 5: FINANCE (INVOICES & EXPENSES) ── */}
         <TabsContent value="finance" className="space-y-6 animate-fade-in mt-0">
           <InvoicingClient
             projectId={projectState.id}
             quotedPrice={quotedPrice}
             initialInvoices={invoicesState}
-            client={client}
             role={role}
-            onInvoicesChange={updatedInvoices => setInvoicesState(updatedInvoices)}
+            client={client}
           />
+
           <ExpenseTrackerClient
             projectId={projectState.id}
             quotedPrice={quotedPrice}
             initialExpenses={expensesState}
             role={role}
-            onExpensesChange={updatedExpenses => setExpensesState(updatedExpenses)}
           />
         </TabsContent>
 
         {/* ── TAB 6: FILES & ASSETS ── */}
-        <TabsContent value="files" className="space-y-4 animate-fade-in mt-0">
+        <TabsContent value="files" className="space-y-6 animate-fade-in mt-0">
           <AssetLibraryClient
             projectId={projectState.id}
             initialAssets={assetsState}
@@ -491,6 +817,219 @@ export function ProjectDetailMasterClient({
           />
         </TabsContent>
       </Tabs>
+
+      {/* ── HEALTH SCORE DRILLDOWN MODAL ── */}
+      {showHealthModal && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setShowHealthModal(false)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700 shadow-2xl rounded-2xl max-w-lg w-full p-6 space-y-4 text-foreground animate-in zoom-in-95 duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+              <div>
+                <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-primary" /> Project Health Breakdown ({healthResult.score}/100)
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Deterministic signal analysis across schedule, hours, scope, client reviews, and finance
+                </p>
+              </div>
+              <button onClick={() => setShowHealthModal(false)} className="p-1 rounded-lg hover:bg-slate-800 text-muted-foreground hover:text-foreground">
+                <XCircle className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+                <span className="font-semibold text-foreground">Base Calculation Score:</span>
+                <span className="font-mono font-black text-primary">100 / 100</span>
+              </div>
+
+              {healthResult.deductions.length === 0 ? (
+                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-center">
+                  ✅ Excellent! Zero point deductions detected. All signals on track.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <span className="text-[11px] font-bold text-muted-foreground uppercase">Point Deductions Breakdown:</span>
+                  {healthResult.deductions.map((d, i) => (
+                    <div key={i} className="p-3 rounded-xl bg-slate-950 border border-red-500/20 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-red-400 flex items-center gap-1.5">
+                          <AlertTriangle className="h-3.5 w-3.5" /> {d.label}
+                        </span>
+                        <span className="font-mono font-bold text-red-400">-{d.points} pts</span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">{d.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-800">
+              <Button size="sm" onClick={() => setShowHealthModal(false)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs">
+                Close Breakdown
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── CHANGE REQUEST CREATION MODAL ── */}
+      <ChangeRequestModal
+        projectId={projectState.id}
+        isOpen={showCrModal}
+        onClose={() => setShowCrModal(false)}
+        onCreated={handleCrCreated}
+      />
+
+      {/* ── ADD RISK MODAL ── */}
+      {showAddRiskModal && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setShowAddRiskModal(false)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700 shadow-2xl rounded-2xl max-w-md w-full p-6 space-y-4 text-foreground animate-in zoom-in-95 duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+              <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-red-400" /> Log Project Risk
+              </h3>
+              <button onClick={() => setShowAddRiskModal(false)} className="p-1 rounded-lg hover:bg-slate-800 text-muted-foreground hover:text-foreground">
+                <XCircle className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateRisk} className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-semibold text-foreground">Risk Title *</label>
+                <input
+                  required
+                  placeholder="e.g. Mold Tooling Slide Lead-Time"
+                  value={newRiskTitle}
+                  onChange={e => setNewRiskTitle(e.target.value)}
+                  className="w-full h-8 px-3 rounded-lg border border-slate-700 bg-slate-950 text-foreground text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-foreground">Description</label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe potential impact on timeline or quality..."
+                  value={newRiskDesc}
+                  onChange={e => setNewRiskDesc(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-700 bg-slate-950 text-foreground text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-foreground">Severity Level</label>
+                <select
+                  value={newRiskSeverity}
+                  onChange={e => setNewRiskSeverity(e.target.value as any)}
+                  className="w-full h-8 px-3 rounded-lg border border-slate-700 bg-slate-950 text-foreground text-xs"
+                >
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="CRITICAL">Critical</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-foreground">Mitigation Strategy</label>
+                <input
+                  placeholder="e.g. Schedule secondary SLA prototype shop"
+                  value={newRiskMitigation}
+                  onChange={e => setNewRiskMitigation(e.target.value)}
+                  className="w-full h-8 px-3 rounded-lg border border-slate-700 bg-slate-950 text-foreground text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddRiskModal(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs">
+                  Save Risk
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── ADD DECISION MODAL ── */}
+      {showAddDecisionModal && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setShowAddDecisionModal(false)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700 shadow-2xl rounded-2xl max-w-md w-full p-6 space-y-4 text-foreground animate-in zoom-in-95 duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+              <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                <FileText className="h-4 w-4 text-amber-400" /> Record Project Decision
+              </h3>
+              <button onClick={() => setShowAddDecisionModal(false)} className="p-1 rounded-lg hover:bg-slate-800 text-muted-foreground hover:text-foreground">
+                <XCircle className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateDecision} className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-semibold text-foreground">Decision Title *</label>
+                <input
+                  required
+                  placeholder="e.g. Adopt Matte Anodized Aluminum 6061-T6"
+                  value={newDecTitle}
+                  onChange={e => setNewDecTitle(e.target.value)}
+                  className="w-full h-8 px-3 rounded-lg border border-slate-700 bg-slate-950 text-foreground text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-foreground">Description &amp; Rationale</label>
+                <textarea
+                  rows={2}
+                  placeholder="Why was this chosen over alternatives?..."
+                  value={newDecDesc}
+                  onChange={e => setNewDecDesc(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-700 bg-slate-950 text-foreground text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-foreground">Impact on Scope / Architecture</label>
+                <input
+                  placeholder="e.g. Enclosure thermal dissipation + weight target"
+                  value={newDecImpact}
+                  onChange={e => setNewDecImpact(e.target.value)}
+                  className="w-full h-8 px-3 rounded-lg border border-slate-700 bg-slate-950 text-foreground text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddDecisionModal(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs">
+                  Save Decision
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

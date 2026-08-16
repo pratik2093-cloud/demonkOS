@@ -71,7 +71,9 @@ export function ContextualAddMenu({
       case "PROJECT":
         return [
           { label: "New Task", icon: CheckSquare, type: "ADD_TASK", desc: "Add task to current stage" },
-          { label: "Add Milestone", icon: Layers, type: "ADD_STAGE", desc: "Add project milestone stage" },
+          { label: "Draft Change Request", icon: Layers, type: "ADD_CR", desc: "Quantify scope variance & cost" },
+          { label: "Log Project Risk", icon: Sparkles, type: "ADD_RISK", desc: "Track delivery friction & mitigation" },
+          { label: "Record Decision", icon: CheckSquare, type: "ADD_DECISION", desc: "Log architectural rationale" },
           { label: "Record Expense", icon: DollarSign, type: "ADD_EXPENSE", desc: "Log vendor or prototype bill" },
           { label: "Create Invoice", icon: ReceiptText, type: "ADD_INVOICE", desc: "Generate client milestone invoice" },
         ]

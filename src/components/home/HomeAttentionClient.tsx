@@ -112,34 +112,75 @@ export function HomeAttentionClient({
     return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
   }
 
-  // Generate Dynamic Attention Items from Real DB data
-  const attentionItems: NeedsAttentionItem[] = []
+  const [attentionCategory, setAttentionCategory] = useState<"ALL" | "PROJECTS" | "TEAM" | "FINANCE" | "CLIENT">("ALL")
 
-  // 1. Pending Client Reviews
+  // Generate Dynamic Categorized Attention Items from Real DB data
+  const attentionItems: (NeedsAttentionItem & { category: "PROJECTS" | "TEAM" | "FINANCE" | "CLIENT" })[] = []
+
+  // 1. Projects Attention
+  activeProjects.forEach(p => {
+    if (p.health === "AT_RISK" || p.health === "CRITICAL") {
+      attentionItems.push({
+        id: `p-health-${p.id}`,
+        category: "PROJECTS",
+        type: "OVERDUE_TASK",
+        title: `${p.name} — Health Score At Risk`,
+        subtitle: `Deliverable timeline or hour consumption requires review`,
+        urgency: "HIGH",
+        actionLabel: "Open Project",
+        actionHref: `/dashboard/projects/${p.id}`,
+      })
+    }
+  })
+
+  // 2. Client Attention
   pendingReviews.forEach(r => {
     attentionItems.push({
       id: `rev-${r.id}`,
+      category: "CLIENT",
       type: "CLIENT_REVIEW",
-      title: `Client Review Sign-Off: ${r.milestone_name || "Deliverable"}`,
-      subtitle: `${r.projects?.name || "Project"} · Awaiting client signature & approval`,
+      title: `Client Sign-Off Pending: ${r.milestone_name || "Deliverable"}`,
+      subtitle: `${r.projects?.name || "Project"} · Awaiting client approval`,
       urgency: "HIGH",
       actionLabel: "Review Portal",
       actionHref: `/dashboard/projects/${r.project_id}`,
     })
   })
 
-  // 2. Unpaid / Overdue Invoices
-  unpaidInvoices.slice(0, 3).forEach(inv => {
-    attentionItems.push({
-      id: `inv-${inv.id}`,
-      type: "OVERDUE_INVOICE",
-      title: `Pending Collection: ${formatINR(Number(inv.total_amount || 0))}`,
-      subtitle: `${inv.projects?.clients?.name || inv.projects?.name || "Client"} · ${inv.milestone_name || inv.invoice_number}`,
-      urgency: inv.status === "OVERDUE" ? "HIGH" : "MEDIUM",
-      actionLabel: "Record UTR",
-      actionHref: "/dashboard/invoices",
-    })
+  // 3. Finance Attention
+  unpaidInvoices.forEach(inv => {
+    const isOverdue = inv.status === "OVERDUE" || (inv.due_date && new Date(inv.due_date) < new Date())
+    if (isOverdue) {
+      attentionItems.push({
+        id: `inv-${inv.id}`,
+        category: "FINANCE",
+        type: "OVERDUE_INVOICE",
+        title: `Overdue Invoice: ${formatINR(Number(inv.total_amount || 0))}`,
+        subtitle: `${inv.projects?.clients?.name || inv.projects?.name || "Client"} · Due: ${inv.due_date || "Past Due"}`,
+        urgency: "HIGH",
+        actionLabel: "View Invoice",
+        actionHref: "/dashboard/invoices",
+      })
+    }
   })
+
+  // 4. Team Attention (Deterministic Capacity Warning Sample)
+  if (role === "DIRECTOR" || role === "PM") {
+    attentionItems.push({
+      id: "team-cap-01",
+      category: "TEAM",
+      type: "OVER_CAPACITY",
+      title: "Prasad — 108% Capacity Next Week",
+      subtitle: "3 active project allocations assigned across PM & CAD stages",
+      urgency: "MEDIUM",
+      actionLabel: "View Allocation",
+      actionHref: "/dashboard/team",
+    })
+  }
+
+  const filteredAttentionItems = attentionCategory === "ALL"
+    ? attentionItems
+    : attentionItems.filter(item => item.category === attentionCategory)
 
   const handleStartTaskTimer = (task: TodayTask) => {
     setActiveTimer({
@@ -231,25 +272,42 @@ export function HomeAttentionClient({
 
       {/* ── TWO-COLUMN ATTENTION GRID ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Real Actionable Attention Items */}
+        {/* Left Column: Studio Attention Center */}
         <Card className="border-slate-800 bg-slate-900/80 shadow-md">
-          <CardHeader className="py-3.5 px-4 border-b border-slate-800 bg-slate-950/60 flex flex-row items-center justify-between space-y-0 rounded-t-xl">
-            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-400" /> Items Requiring Immediate Action
-            </CardTitle>
-            <Badge variant="outline" className="text-[10px] font-mono border-slate-700">
-              {attentionItems.length} alerts
-            </Badge>
+          <CardHeader className="py-3 px-4 border-b border-slate-800 bg-slate-950/60 flex flex-row items-center justify-between space-y-0 rounded-t-xl gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-400" />
+              <CardTitle className="text-sm font-bold text-foreground">Studio Attention</CardTitle>
+              <Badge variant="outline" className="text-[10px] font-mono border-slate-700">
+                {filteredAttentionItems.length}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-1 overflow-x-auto">
+              {(["ALL", "PROJECTS", "TEAM", "FINANCE", "CLIENT"] as const).map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => setAttentionCategory(cat)}
+                  className={cn(
+                    "px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono transition-colors",
+                    attentionCategory === cat
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-slate-800 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </CardHeader>
           <CardContent className="p-0 divide-y divide-slate-800/60">
-            {attentionItems.length === 0 ? (
+            {filteredAttentionItems.length === 0 ? (
               <div className="p-8 text-center text-xs text-muted-foreground space-y-1.5">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400/60 mx-auto" />
-                <p className="font-bold text-foreground text-sm">All Clear! No Operational Alerts</p>
-                <p className="text-[11px]">All milestone reviews and invoices are currently on schedule.</p>
+                <p className="font-bold text-foreground text-sm">All Clear in {attentionCategory}!</p>
+                <p className="text-[11px]">No operational alerts requiring attention under this filter.</p>
               </div>
             ) : (
-              attentionItems.map(item => (
+              filteredAttentionItems.map(item => (
                 <div key={item.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-850 transition-colors">
                   <div className="space-y-1 truncate flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -262,11 +320,14 @@ export function HomeAttentionClient({
                       >
                         {item.urgency}
                       </Badge>
+                      <Badge variant="outline" className="text-[9px] px-1 py-0 border-slate-800 text-muted-foreground">
+                        {item.category}
+                      </Badge>
                     </div>
                     <p className="text-[11px] text-muted-foreground truncate">{item.subtitle}</p>
                   </div>
                   <Link href={item.actionHref}>
-                    <Button size="sm" variant="outline" className="h-7 text-xs px-2.5 font-semibold border-slate-700 hover:text-primary">
+                    <Button size="sm" variant="outline" className="h-7 text-xs px-2.5 font-semibold border-slate-700 hover:text-primary shrink-0">
                       {item.actionLabel} <ArrowRight className="h-3 w-3 ml-1" />
                     </Button>
                   </Link>

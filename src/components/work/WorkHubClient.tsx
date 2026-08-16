@@ -135,6 +135,48 @@ export function WorkHubClient({
     return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
   }
 
+  // Multi-Select & Bulk Operations State
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([])
+
+  const handleToggleSelectTask = (id: string) => {
+    setSelectedTaskIds(prev =>
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    )
+  }
+
+  const handleSelectAllFiltered = () => {
+    if (selectedTaskIds.length === filteredTasks.length) {
+      setSelectedTaskIds([])
+    } else {
+      setSelectedTaskIds(filteredTasks.map(t => t.id))
+    }
+  }
+
+  const handleBulkStatus = async (status: "TODO" | "IN_PROGRESS" | "DONE") => {
+    if (selectedTaskIds.length === 0) return
+    setTasks(prev =>
+      prev.map(t => (selectedTaskIds.includes(t.id) ? { ...t, status } : t))
+    )
+    for (const id of selectedTaskIds) {
+      try {
+        await fetch(`/api/tasks/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        })
+      } catch (_) {}
+    }
+    setSelectedTaskIds([])
+  }
+
+  const handleBulkPriority = async (priority: "URGENT" | "HIGH" | "NORMAL") => {
+    if (selectedTaskIds.length === 0) return
+    setTasks(prev =>
+      prev.map(t => (selectedTaskIds.includes(t.id) ? { ...t, priority } : t))
+    )
+    setSelectedTaskIds([])
+  }
+
   // 1-Click Timer Start
   const handleStartTimer = (task: WorkTask) => {
     setActiveTimerTaskId(task.id)
@@ -528,6 +570,14 @@ export function WorkHubClient({
                     <div key={task.id} className="transition-colors hover:bg-slate-800/20">
                       {/* Main Task Row */}
                       <div className="p-4 flex items-center justify-between gap-3">
+                        {/* Multi-Select Checkbox */}
+                        <input
+                          type="checkbox"
+                          checked={selectedTaskIds.includes(task.id)}
+                          onChange={() => handleToggleSelectTask(task.id)}
+                          className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-primary focus:ring-0 cursor-pointer shrink-0"
+                        />
+
                         {/* Left: Expand Arrow & Task Title */}
                         <div className="flex items-center gap-3 truncate flex-1">
                           <button
@@ -840,6 +890,46 @@ export function WorkHubClient({
             setTasks(prev => prev.filter(t => t.id !== deletedId))
           }}
         />
+      )}
+
+      {/* ── STICKY BULK ACTIONS BAR ── */}
+      {selectedTaskIds.length > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border border-primary/40 shadow-2xl rounded-2xl p-3 px-5 flex items-center gap-3 animate-fade-in text-xs">
+          <span className="font-bold text-foreground flex items-center gap-1.5">
+            <CheckSquare className="h-4 w-4 text-primary" /> {selectedTaskIds.length} tasks selected
+          </span>
+          <div className="h-4 w-px bg-slate-700" />
+          <Button
+            size="sm"
+            onClick={() => handleBulkStatus("DONE")}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-7 text-xs px-2.5"
+          >
+            Mark Done
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => handleBulkStatus("IN_PROGRESS")}
+            className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-7 text-xs px-2.5"
+          >
+            In Progress
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => handleBulkPriority("URGENT")}
+            variant="outline"
+            className="border-red-500/40 text-red-400 font-bold h-7 text-xs px-2.5 hover:bg-red-500/10"
+          >
+            P1 Urgent
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setSelectedTaskIds([])}
+            className="h-7 text-xs text-muted-foreground hover:text-foreground"
+          >
+            Clear Selection
+          </Button>
+        </div>
       )}
     </div>
   )

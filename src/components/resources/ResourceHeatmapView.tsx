@@ -105,6 +105,30 @@ export function ResourceHeatmapView({ members = [], projects = [], tasks = [] }:
         </Card>
       </div>
 
+      {/* ── CAPACITY FORECAST WARNING STRIP ── */}
+      {overAllocatedCount > 0 && (
+        <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs animate-fade-in">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-destructive/20 text-destructive flex items-center justify-center shrink-0">
+              <ShieldAlert className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="font-bold text-destructive block">⚠ CAPACITY OVERLOAD PREDICTED</span>
+              <p className="text-foreground/80 text-[11px]">
+                {overAllocatedCount} team member(s) exceed 100% weekly bandwidth (40h) in upcoming cycles.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link href="/dashboard/work">
+              <Button size="sm" className="bg-destructive hover:bg-destructive/90 text-destructive-foreground font-bold text-xs h-7">
+                Rebalance Tasks
+              </Button>
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* 4-WEEK HEATMAP TABLE */}
       <Card className="border-slate-800 bg-slate-900/80 shadow-lg">
         <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
