@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import crypto from "crypto"
+import { requireRole } from "@/lib/auth"
 
 export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const { searchParams } = new URL(req.url)
   const projectId = searchParams.get("projectId")
@@ -22,9 +23,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const body = await req.json()
   const { projectId, clientId, contractType, title, totalValue, currency, scopeMarkdown, terms } = body
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
   const num = String((count ?? 0) + 1).padStart(4, "0")
   const now = new Date()
   const contractNumber = `${contractType || "SOW"}-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}-${num}`
-  const signingToken = crypto.randomUUID()
+  const signingToken = crypto.randomBytes(24).toString("base64url")
 
   const defaultTerms = `1. INTELLECTUAL PROPERTY & OWNERSHIP
 All final deliverables, source design files, and trademarks developed under this SOW shall become the exclusive intellectual property of the Client upon 100% full settlement of all milestone invoices.

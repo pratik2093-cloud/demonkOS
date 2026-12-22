@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireRole } from "@/lib/auth"
 
 export async function PATCH(
   req: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
-  const params = await props.params
-  const { id } = params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
+  const { id } = await props.params
 
   const body = await req.json()
   const { status, deliveryDate, amount, notes } = body
@@ -37,11 +36,10 @@ export async function DELETE(
   _req: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
-  const params = await props.params
-  const { id } = params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
+  const { id } = await props.params
 
   const { error } = await supabase.from("purchase_orders").delete().eq("id", id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

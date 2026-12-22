@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, requireRole } from "@/lib/auth"
 
 export async function GET(
   _req: NextRequest,
   props: { params: Promise<{ projectId: string }> }
 ) {
-  const params = await props.params
-  const { projectId } = params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
+  const { projectId } = await props.params
 
   const [
     { data: project, error: pErr },
@@ -49,11 +48,10 @@ export async function POST(
   req: NextRequest,
   props: { params: Promise<{ projectId: string }> }
 ) {
-  const params = await props.params
-  const { projectId } = params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
+  const { projectId } = await props.params
 
   const body = await req.json()
   const { month, hoursAllocated, rolloverHours, invoiced, notes, projectType } = body
