@@ -72,3 +72,38 @@ In your [Supabase Dashboard](https://supabase.com/dashboard/project/<your-projec
 3. Add **Redirect URLs**:
    - `https://your-studio-os.vercel.app/**`
    - `https://your-studio-os.vercel.app/auth/callback`
+
+---
+
+## Security Hardening Post-Merge Runbook
+
+Complete these manual steps once after merging PR #1:
+
+1. **Rotate previously committed credentials (CRITICAL):**
+   - Rotate `SUPABASE_SERVICE_ROLE_KEY` (and `NEXT_PUBLIC_SUPABASE_ANON_KEY` if desired) in **Supabase Dashboard → Project Settings → API**.
+   - Reset the PostgreSQL database password in **Supabase Dashboard → Project Settings → Database**.
+   - Update rotated values in Vercel Environment Variables and local `.env.local`, then redeploy.
+   - Reset passwords for any accounts originally provisioned with the legacy hardcoded script passwords.
+
+2. **Scrub old secrets from Git history (if repo is shared or public):**
+   - Historical commits still contain old JWTs removed from `HEAD`. Use `git filter-repo` to purge them and coordinate a force-push + re-clone across collaborators.
+
+3. **Apply the hardened RLS migration:**
+   - Execute `prisma/migrations/20261222_security_hardening_rls.sql` in **Supabase Dashboard → SQL Editor**.
+   - Verify no `TO anon` or `USING (true)` policies remain on sensitive tables:
+     ```sql
+     SELECT tablename, policyname, roles, qual
+     FROM pg_policies
+     WHERE schemaname = 'public'
+     ORDER BY tablename, policyname;
+     ```
+
+4. **Set `CLIENT_PORTAL_SECRET`:**
+   - Generate a 32-byte secret: `openssl rand -hex 32`
+   - Add `CLIENT_PORTAL_SECRET` to Vercel Production/Preview environments and `.env.local`.
+
+5. **Recommended production follow-up:**
+   - Pair `src/lib/rate_limit.ts` (per-isolate memory limiter) with **Vercel Firewall** or **Upstash Redis** for global rate limits across serverless instances.
+   - Plan a separate migration from `prisma@6.19.3` → Prisma 7 (or removal if unused) to clear the remaining 4 transitive CLI advisories in `@prisma/config`.
+   - Test production pages with the tightened `Content-Security-Policy` in `vercel.json` (no `'unsafe-eval'`).
+

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { SUPPORTED_CURRENCIES, CurrencyCode, convertToINR } from "@/lib/currencies"
-import { requireRole } from "@/lib/auth"
+import { requireRole, isUuid } from "@/lib/auth"
+import { createExpenseSchema, validationErrorMessage } from "@/lib/validators"
 
 export async function GET(req: NextRequest) {
   const auth = await requireRole(["DIRECTOR", "PM"])
@@ -9,6 +10,9 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url)
   const projectId = searchParams.get("projectId")
+  if (projectId && !isUuid(projectId)) {
+    return NextResponse.json({ error: "Invalid projectId" }, { status: 400 })
+  }
 
   let query = supabase.from("expenses").select("*").order("expense_date", { ascending: false })
   if (projectId) query = query.eq("project_id", projectId)
@@ -21,26 +25,25 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireRole(["DIRECTOR", "PM"])
   if (!auth.ok) return auth.response
-  const { supabase, user } = auth.ctx
+  const { supabase } = auth.ctx
 
-  const body = await req.json()
+  const rawBody = await req.json()
+  const parsed = createExpenseSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json({ error: validationErrorMessage(parsed.error) }, { status: 400 })
+  }
   const {
     projectId,
     category,
     description,
     vendor,
-    amount,
+    amount: rawAmt,
     expenseDate,
-    currency = "INR",
+    currency,
     receiptUrl,
     paymentReference,
-  } = body
-  
-  if (!projectId || !category || amount === undefined || amount === null || !expenseDate) {
-    return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
-  }
+  } = parsed.data
 
-  const rawAmt = Number(amount)
   const currencyCode: CurrencyCode = (currency.toUpperCase() as CurrencyCode) || "INR"
   const fxRate = SUPPORTED_CURRENCIES[currencyCode]?.standardFxRateToINR || 1.0
   const inrAmount = convertToINR(rawAmt, currencyCode, fxRate)
@@ -51,7 +54,7 @@ export async function POST(req: NextRequest) {
     id: crypto.randomUUID(),
     project_id: projectId,
     category,
-    description: description || "",
+    description,
     vendor: vendor || null,
     amount: inrAmount, // store normalized INR for financial margins
     expense_date: expenseDate,
