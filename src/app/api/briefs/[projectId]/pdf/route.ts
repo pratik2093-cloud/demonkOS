@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, isUuid } from "@/lib/auth"
 
 type Params = Promise<{ projectId: string }>
 
 export async function GET(_req: NextRequest, { params }: { params: Params }) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { projectId } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!isUuid(projectId)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
 
   const { data: brief, error } = await supabase
     .from("briefs")

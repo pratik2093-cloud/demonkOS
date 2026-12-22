@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { requireAuth, requireRole } from "@/lib/auth"
+import { requireAuth, requireRole, isUuid } from "@/lib/auth"
 
 export async function GET(
   _req: NextRequest,
@@ -9,6 +9,7 @@ export async function GET(
   if (!auth.ok) return auth.response
   const { supabase } = auth.ctx
   const { projectId } = await props.params
+  if (!isUuid(projectId)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
 
   const [
     { data: project, error: pErr },
@@ -52,6 +53,7 @@ export async function POST(
   if (!auth.ok) return auth.response
   const { supabase } = auth.ctx
   const { projectId } = await props.params
+  if (!isUuid(projectId)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
 
   const body = await req.json()
   const { month, hoursAllocated, rolloverHours, invoiced, notes, projectType } = body

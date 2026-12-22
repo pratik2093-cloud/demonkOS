@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { requireRole, isUuid } from "@/lib/auth"
 
 export async function GET(req: NextRequest) {
   const supabase = await createClient()
@@ -7,6 +8,9 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const projectId = new URL(req.url).searchParams.get("projectId")
+  if (projectId && !isUuid(projectId)) {
+    return NextResponse.json({ error: "Invalid projectId" }, { status: 400 })
+  }
   let query = supabase
     .from("briefs")
     .select("*, projects(name, service_type), clients(name, contact_person, email, phone)")
@@ -19,14 +23,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const body = await req.json()
   const { projectId, clientId, clientRequirementJson, scopeJson, pricingSnapshotJson, timelineJson, notesJson, leadStatus } = body
 
-  if (!projectId || !clientId) return NextResponse.json({ error: "projectId and clientId required" }, { status: 400 })
+  if (!projectId || !clientId || !isUuid(projectId) || !isUuid(clientId)) {
+    return NextResponse.json({ error: "Valid projectId and clientId required" }, { status: 400 })
+  }
 
   // Upsert — one brief per project
   const { data: existing } = await supabase.from("briefs").select("id").eq("project_id", projectId).single()

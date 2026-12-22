@@ -3,6 +3,7 @@ import crypto from "crypto"
 import { createClient as createAdminClient, type SupabaseClient } from "@supabase/supabase-js"
 import { requireAuth, requireRole } from "@/lib/auth"
 import { createTeamMemberSchema, validationErrorMessage } from "@/lib/validators"
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate_limit"
 
 function generateSecurePassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*"
@@ -44,6 +45,9 @@ export async function POST(req: NextRequest) {
   const auth = await requireRole(["DIRECTOR", "PM"])
   if (!auth.ok) return auth.response
   const { user, role: callerRole } = auth.ctx
+
+  const rl = checkRateLimit(`team-provision:${user.id}`, 20, 15 * 60 * 1000)
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec)
 
   const rawBody = await req.json()
   const parsed = createTeamMemberSchema.safeParse(rawBody)

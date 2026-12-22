@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, isUuid } from "@/lib/auth"
 
 type Params = Promise<{ id: string }>
 
 export async function PATCH(req: NextRequest, { params }: { params: Params }) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid subtask ID" }, { status: 400 })
 
   const body = await req.json()
   const updates: Record<string, any> = {}
-  if (body.name !== undefined)           updates.name            = body.name
+  if (body.name !== undefined)           updates.name            = String(body.name).slice(0, 300)
   if (body.status !== undefined)         updates.status          = body.status
   if (body.estimatedHours !== undefined) updates.estimated_hours = body.estimatedHours
   if (body.assignedTo !== undefined)     updates.assigned_to     = body.assignedTo
@@ -23,10 +24,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Params }) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid subtask ID" }, { status: 400 })
 
   // Delete microtasks first, then subtask
   await supabase.from("microtasks").delete().eq("subtask_id", id)

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireAuth, requireRole } from "@/lib/auth"
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate_limit"
 
 const ALLOWED_STATUSES = new Set(["SUCCESS", "WARNING", "SECURITY_ALERT", "FAILED"])
 
@@ -35,6 +36,9 @@ export async function POST(req: NextRequest) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
   const { supabase, user } = auth.ctx
+
+  const rl = checkRateLimit(`audit-log:${user.id}`, 60, 60 * 1000)
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec)
 
   const body = await req.json()
   const { action, resourceType, resourceId, details, status } = body
