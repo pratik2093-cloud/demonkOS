@@ -53,7 +53,7 @@ export async function PATCH(req: NextRequest) {
     }
     safeUpdates.updated_at = new Date().toISOString()
     const { error } = await admin.from("global_rates").update(safeUpdates).eq("id", id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   } else if (type === "service") {
     const safeUpdates = pickFields(updates, SERVICE_ALLOWED_FIELDS)
     if (Object.keys(safeUpdates).length === 0) {
@@ -61,7 +61,7 @@ export async function PATCH(req: NextRequest) {
     }
     safeUpdates.updated_at = new Date().toISOString()
     const { error } = await admin.from("rate_cards").update(safeUpdates).eq("id", id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   } else {
     return NextResponse.json({ error: "Invalid type" }, { status: 400 })
   }

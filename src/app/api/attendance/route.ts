@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
         .eq("id", existing.id)
         .select()
         .single()
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
       return NextResponse.json(data)
     } else {
       const { data, error } = await supabase
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
         })
         .select()
         .single()
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
       return NextResponse.json(data, { status: 201 })
     }
   } else if (rawAction === "CHECK_OUT" || rawAction === "CLOCK_OUT") {
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
       .select()
       .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     return NextResponse.json(data)
   }
 

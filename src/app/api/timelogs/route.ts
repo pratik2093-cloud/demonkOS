@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   if (dateTo)    query = query.lte("date", dateTo)
 
   const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data)
 }
 
@@ -68,6 +68,6 @@ export async function POST(req: NextRequest) {
   if (subTaskId) insertData.sub_task_id = subTaskId
 
   const { data, error } = await supabase.from("timelogs").insert(insertData).select().single()
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
 }

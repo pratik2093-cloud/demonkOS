@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Params }) {
 
   const { error } = await supabase.from("audit_logs").insert(newComment)
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 
   return NextResponse.json({

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { createClient as createAdminClient, type SupabaseClient } from "@supabase/supabase-js"
 import { requireRole, isUuid } from "@/lib/auth"
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate_limit"
 
 function generateSecurePassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*"
@@ -34,6 +35,9 @@ export async function POST(
   const auth = await requireRole(["DIRECTOR"])
   if (!auth.ok) return auth.response
   const { user } = auth.ctx
+
+  const rl = checkRateLimit(`reset-pw:${user.id}`, 10, 15 * 60 * 1000)
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec)
 
   const { id } = await params
   if (!id || !isUuid(id)) {

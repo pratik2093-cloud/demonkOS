@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (stageId)   query = query.eq("stage_id", stageId)
 
   const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data)
 }
 
@@ -50,6 +50,6 @@ export async function POST(req: NextRequest) {
     updated_at:      now,
   }).select().single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
 }

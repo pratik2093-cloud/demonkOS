@@ -49,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Params }) {
     is_locked: true,
   })
 
-  if (versionErr) return NextResponse.json({ error: versionErr.message }, { status: 500 })
+  if (versionErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   // Lock the project
   const { error: lockErr } = await supabase
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: { params: Params }) {
     .update({ pricing_locked: true, updated_at: new Date().toISOString() })
     .eq("id", id)
 
-  if (lockErr) return NextResponse.json({ error: lockErr.message }, { status: 500 })
+  if (lockErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   return NextResponse.json({ success: true, versionNumber })
 }

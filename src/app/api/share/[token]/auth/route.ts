@@ -7,6 +7,7 @@ import {
   PORTAL_COOKIE_NAME,
 } from "@/lib/client_portal_security"
 import { isSafeToken } from "@/lib/auth"
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate_limit"
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   try {
@@ -14,6 +15,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     if (!isSafeToken(token)) {
       return NextResponse.json({ error: "Invalid portal link" }, { status: 400 })
     }
+
+    const ip = getClientIp(req)
+    const rl = checkRateLimit(`portal-auth:${ip}:${token}`, 10, 15 * 60 * 1000)
+    if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec)
 
     const body = await req.json()
     const { clientId, accessCode } = body

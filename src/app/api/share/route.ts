@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import crypto from "crypto"
-import { requireRole, isUuid } from "@/lib/auth"
+import { requireRole } from "@/lib/auth"
+import { createShareTokenSchema, validationErrorMessage } from "@/lib/validators"
 
 export async function POST(req: Request) {
   try {
@@ -8,11 +9,12 @@ export async function POST(req: Request) {
     if (!auth.ok) return auth.response
     const { supabase } = auth.ctx
 
-    const { projectId, showFinancials = false, regenerate = false } = await req.json()
-
-    if (!projectId || typeof projectId !== "string" || !isUuid(projectId)) {
-      return NextResponse.json({ error: "Valid Project ID is required" }, { status: 400 })
+    const rawBody = await req.json()
+    const parsed = createShareTokenSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json({ error: validationErrorMessage(parsed.error) }, { status: 400 })
     }
+    const { projectId, showFinancials, regenerate } = parsed.data
 
     // 1. Verify project exists before issuing a share token
     const { data: existingProject } = await supabase

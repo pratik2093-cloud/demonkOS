@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (projectId) query = query.eq("project_id", projectId)
 
   const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data ?? [])
 }
 
@@ -61,6 +61,6 @@ export async function POST(req: NextRequest) {
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
 }

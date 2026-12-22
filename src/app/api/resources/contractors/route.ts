@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(updated, { status: 200 })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
 
@@ -80,6 +80,6 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, deletedId: id })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

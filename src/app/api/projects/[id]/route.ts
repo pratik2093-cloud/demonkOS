@@ -35,7 +35,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
   // ─── Fast path: status-only update (from Kanban drag-drop) ───
   if (status !== undefined && !name && !stages) {
     const { error } = await supabase.from("projects").update({ status, updated_at: new Date().toISOString() }).eq("id", id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     return NextResponse.json({ success: true })
   }
 
@@ -83,7 +83,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
     })
     .eq("id", id)
 
-  if (projErr) return NextResponse.json({ error: projErr.message }, { status: 500 })
+  if (projErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   // Replace stages
   if (stages) {
@@ -124,6 +124,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Params }) 
   }
 
   const { error } = await supabase.from("projects").delete().eq("id", id)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json({ success: true })
 }

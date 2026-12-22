@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
 
   if (projErr) {
     console.error("Create project error:", projErr)
-    return NextResponse.json({ error: projErr.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 
   // Insert stages and their specialized non-repetitive tasks
@@ -179,6 +179,6 @@ export async function GET() {
     .select("*, clients(name)")
     .order("updated_at", { ascending: false })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data)
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { requireRole } from "@/lib/auth"
+import { createContractSchema, validationErrorMessage } from "@/lib/validators"
 
 export async function GET(req: NextRequest) {
   const auth = await requireRole(["DIRECTOR", "PM"])
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (projectId) query = query.eq("project_id", projectId)
 
   const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Failed to load contracts" }, { status: 500 })
   return NextResponse.json(data ?? [])
 }
 
@@ -27,12 +28,12 @@ export async function POST(req: NextRequest) {
   if (!auth.ok) return auth.response
   const { supabase } = auth.ctx
 
-  const body = await req.json()
-  const { projectId, clientId, contractType, title, totalValue, currency, scopeMarkdown, terms } = body
-
-  if (!projectId || !title?.trim() || totalValue === undefined) {
-    return NextResponse.json({ error: "projectId, title and totalValue required" }, { status: 400 })
+  const rawBody = await req.json()
+  const parsed = createContractSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json({ error: validationErrorMessage(parsed.error) }, { status: 400 })
   }
+  const { projectId, clientId, contractType, title, totalValue, currency, scopeMarkdown, terms } = parsed.data
 
   // Auto-generate SOW / Contract Number: SOW-YYYYMM-NNNN
   const { count } = await supabase.from("contracts").select("*", { count: "exact", head: true })
@@ -74,6 +75,6 @@ This agreement shall be governed by the laws of India, with exclusive jurisdicti
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
 }

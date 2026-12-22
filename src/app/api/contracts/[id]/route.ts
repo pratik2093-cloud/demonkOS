@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getMemoryDeal, updateMemoryDeal } from "@/lib/deals_store"
 import { requireRole, isSafeToken } from "@/lib/auth"
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate_limit"
 
 export async function PATCH(
   req: NextRequest,
@@ -16,6 +17,11 @@ export async function PATCH(
   if (signerName && signatureImage) {
     const auth = await requireRole(["DIRECTOR", "PM"])
     const hasStudioAuth = auth.ok
+
+    if (!hasStudioAuth) {
+      const rl = checkRateLimit(`contract-sign:${getClientIp(req)}:${id}`, 10, 15 * 60 * 1000)
+      if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec)
+    }
 
     if (!hasStudioAuth && (!signingToken || typeof signingToken !== "string" || !isSafeToken(signingToken))) {
       return NextResponse.json({ error: "Valid signing token is required" }, { status: 401 })
@@ -137,6 +143,6 @@ export async function DELETE(
   const { id } = await props.params
 
   const { error } = await supabase.from("contracts").delete().eq("id", id)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json({ success: true })
 }

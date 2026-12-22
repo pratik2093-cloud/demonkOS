@@ -20,8 +20,8 @@ export async function GET(
     supabase.from("timelogs").select("hours_logged, log_date, created_at").eq("project_id", projectId),
   ])
 
-  if (pErr) return NextResponse.json({ error: pErr.message }, { status: 500 })
-  if (mErr) return NextResponse.json({ error: mErr.message }, { status: 500 })
+  if (pErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  if (mErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   // Calculate actual hours used per month from timelogs
   const loggedByMonth: Record<string, number> = {}
@@ -92,7 +92,7 @@ export async function POST(
       .select()
       .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     return NextResponse.json(data)
   } else {
     const { data, error } = await supabase
@@ -112,7 +112,7 @@ export async function POST(
       .select()
       .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     return NextResponse.json(data, { status: 201 })
   }
 }

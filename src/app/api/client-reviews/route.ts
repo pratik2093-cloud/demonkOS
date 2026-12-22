@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { PORTAL_COOKIE_NAME, verifyPortalSessionToken } from "@/lib/client_portal_security"
 import { isSafeToken } from "@/lib/auth"
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate_limit"
 
 async function authorizeReviewAccess(token?: string | null, projectId?: string | null) {
   const supabase = await createClient()
@@ -49,11 +50,14 @@ export async function GET(req: NextRequest) {
   }
 
   const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Failed to load reviews" }, { status: 500 })
   return NextResponse.json(data ?? [])
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(`client-review:${getClientIp(req)}`, 30, 10 * 60 * 1000)
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec)
+
   const body = await req.json()
   const { projectId, shareToken, assetId, status, comment, coordX, coordY, reviewerName } = body
 
@@ -103,7 +107,7 @@ export async function POST(req: NextRequest) {
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   // Send an in-app notification to the studio team
   try {

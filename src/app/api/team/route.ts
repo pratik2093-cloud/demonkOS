@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { createClient as createAdminClient, type SupabaseClient } from "@supabase/supabase-js"
 import { requireAuth, requireRole } from "@/lib/auth"
-
-const VALID_ROLES = new Set(["DIRECTOR", "PM", "DESIGNER", "ENGINEER"])
+import { createTeamMemberSchema, validationErrorMessage } from "@/lib/validators"
 
 function generateSecurePassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*"
@@ -37,7 +36,7 @@ export async function GET(_req: NextRequest) {
     .select("id, name, role, email, avatar_url, supabase_id, created_at")
     .order("name")
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Failed to load team members" }, { status: 500 })
   return NextResponse.json(members)
 }
 
@@ -46,20 +45,12 @@ export async function POST(req: NextRequest) {
   if (!auth.ok) return auth.response
   const { user, role: callerRole } = auth.ctx
 
-  const body = await req.json()
-  const { name, email, role, password, avatarUrl } = body
-
-  if (!name?.trim() || !email?.trim()) {
-    return NextResponse.json({ error: "Name and email are required" }, { status: 400 })
+  const rawBody = await req.json()
+  const parsed = createTeamMemberSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json({ error: validationErrorMessage(parsed.error) }, { status: 400 })
   }
-
-  const cleanEmail = email.trim().toLowerCase()
-  const cleanName = name.trim()
-  const assignedRole = role || "DESIGNER"
-
-  if (!VALID_ROLES.has(assignedRole)) {
-    return NextResponse.json({ error: "Invalid role specified" }, { status: 400 })
-  }
+  const { name: cleanName, email: cleanEmail, role: assignedRole, password, avatarUrl } = parsed.data
 
   // Prevent PMs from creating/promoting DIRECTOR accounts
   if (callerRole !== "DIRECTOR" && (assignedRole === "DIRECTOR" || assignedRole === "PM")) {
@@ -146,7 +137,7 @@ export async function POST(req: NextRequest) {
       .select("id, name, role, email, avatar_url, supabase_id, created_at")
       .single()
 
-    if (uErr) return NextResponse.json({ error: uErr.message }, { status: 500 })
+    if (uErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     finalDbUser = updated
   } else {
     const newUserId = crypto.randomUUID()
@@ -166,7 +157,7 @@ export async function POST(req: NextRequest) {
       .select("id, name, role, email, avatar_url, supabase_id, created_at")
       .single()
 
-    if (iErr) return NextResponse.json({ error: iErr.message }, { status: 500 })
+    if (iErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     finalDbUser = inserted
   }
 
