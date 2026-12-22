@@ -95,34 +95,32 @@ interface ClientPortalWorkspaceClientProps {
     client?: {
       id: string
       name: string
-      industry: string
+      industry?: string
       contact_person?: string
       email?: string
     } | null
   }
+  initialAuthenticated?: boolean
   initialStages: ProjectStage[]
   initialTasks: ProjectTask[]
   initialAssets: ProjectAsset[]
   initialContracts: ProjectContract[]
   initialReviews: ClientReviewItem[]
-  expectedClientId: string
-  expectedAccessCode: string
 }
 
 export function ClientPortalWorkspaceClient({
   token,
+  initialAuthenticated = false,
   project,
   initialStages,
   initialTasks,
   initialAssets,
   initialContracts,
   initialReviews,
-  expectedClientId,
-  expectedAccessCode,
 }: ClientPortalWorkspaceClientProps) {
-  // Authentication State
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false)
-  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true)
+  // Authentication State (sourced from server-verified HttpOnly cookie)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(initialAuthenticated)
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(false)
   const [loginClientId, setLoginClientId] = useState<string>("")
   const [loginAccessCode, setLoginAccessCode] = useState<string>("")
   const [authError, setAuthError] = useState<string>("")
@@ -135,7 +133,7 @@ export function ClientPortalWorkspaceClient({
   const [assets, setAssets] = useState<ProjectAsset[]>(initialAssets)
   const [contracts, setContracts] = useState<ProjectContract[]>(initialContracts)
   const [reviews, setReviews] = useState<ClientReviewItem[]>(initialReviews)
-  const [requests, setRequests] = useState<ClientRequest[]>(() => getClientRequests(project.id))
+  const [requests, setRequests] = useState<ClientRequest[]>(() => initialAuthenticated ? getClientRequests(project.id) : [])
 
   // Milestone Feedback Modal State
   const [activeReviewStage, setActiveReviewStage] = useState<ProjectStage | null>(null)
@@ -155,20 +153,9 @@ export function ClientPortalWorkspaceClient({
   const [isSubmittingReq, setIsSubmittingReq] = useState<boolean>(false)
   const [reqSuccessMsg, setReqSuccessMsg] = useState<string>("")
 
-  // Check persistent session on mount
   useEffect(() => {
-    try {
-      const sessionKey = `demonk_portal_auth_${token}`
-      const savedAuth = sessionStorage.getItem(sessionKey)
-      if (savedAuth === "true") {
-        setIsAuthenticated(true)
-      }
-    } catch (e) {
-      console.warn("Session storage not available:", e)
-    } finally {
-      setIsCheckingAuth(false)
-    }
-  }, [token])
+    setIsCheckingAuth(false)
+  }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -192,10 +179,8 @@ export function ClientPortalWorkspaceClient({
       })
 
       if (res.ok) {
-        setIsAuthenticated(true)
-        try {
-          sessionStorage.setItem(`demonk_portal_auth_${token}`, "true")
-        } catch (e) {}
+        // Reload so the server renders full authorized project data using the new HttpOnly cookie
+        window.location.reload()
       } else {
         const data = await res.json()
         setAuthError(data.error || "Authentication failed. Please verify your credentials.")
@@ -207,11 +192,12 @@ export function ClientPortalWorkspaceClient({
     }
   }
 
-  const handleLogout = () => {
-    setIsAuthenticated(false)
+  const handleLogout = async () => {
     try {
-      sessionStorage.removeItem(`demonk_portal_auth_${token}`)
-    } catch (e) {}
+      await fetch(`/api/share/${token}/auth`, { method: "DELETE" })
+    } catch (_) {}
+    setIsAuthenticated(false)
+    window.location.reload()
   }
 
   const handleMilestoneReviewSubmit = async (e: React.FormEvent) => {

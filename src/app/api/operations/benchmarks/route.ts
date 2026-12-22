@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
 import { HISTORICAL_SERVICE_BENCHMARKS } from "@/lib/project_intelligence"
+import { requireAuth } from "@/lib/auth"
 
 export async function GET(request: Request) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
     const serviceType = searchParams.get("serviceType")

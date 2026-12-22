@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import { calculateProjectHealth } from "@/lib/project_intelligence"
+import { requireAuth } from "@/lib/auth"
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   try {
     const { projectId } = await params
-    const supabase = await createClient()
 
     const [
       { data: project },

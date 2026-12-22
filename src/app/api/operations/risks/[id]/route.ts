@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server"
 import { updateProjectRisk } from "@/lib/operations_store"
+import { requireAuth } from "@/lib/auth"
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const { id } = await params
     const body = await request.json()

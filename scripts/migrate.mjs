@@ -5,10 +5,10 @@
  * Usage: node scripts/migrate.mjs
  */
 
-const SUPABASE_URL = "https://zrinrtobzklsqjcuyjms.supabase.co"
-const SERVICE_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpyaW5ydG9iemtsc3FqY3V5am1zIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MzI1MjA4NywiZXhwIjoyMDk4ODI4MDg3fQ.vEBKH17LHehWNmu3ipjepCM7a05xhpXaH1uQJbIu0iY"
-const PROJECT_REF  = "zrinrtobzklsqjcuyjms"
-
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
+const PROJECT_REF  = process.env.SUPABASE_PROJECT_REF
+const SERVICE_KEY  = process.env.SUPABASE_SERVICE_ROLE_KEY
+if (!SUPABASE_URL || !SERVICE_KEY || !PROJECT_REF) { console.error("Missing NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or SUPABASE_PROJECT_REF"); process.exit(1) }
 // Try Supabase Management API for running SQL
 async function runSQL(sql) {
   // Method 1: Management API /query

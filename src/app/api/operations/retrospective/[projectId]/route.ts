@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server"
 import { getProjectRetrospective, saveProjectRetrospective } from "@/lib/operations_store"
+import { requireAuth } from "@/lib/auth"
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const { projectId } = await params
     const retro = getProjectRetrospective(projectId)
@@ -19,6 +22,8 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const { projectId } = await params
     const body = await request.json()

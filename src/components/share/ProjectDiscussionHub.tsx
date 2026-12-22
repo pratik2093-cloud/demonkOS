@@ -510,6 +510,7 @@ export function ProjectDiscussionHub({
             >
               <ClientPortalWorkspaceClient
                 token={shareToken || "preview-token"}
+                initialAuthenticated={true}
                 project={{
                   id: projectId,
                   name: projectName,
@@ -528,8 +529,6 @@ export function ProjectDiscussionHub({
                 initialAssets={assets}
                 initialContracts={contracts}
                 initialReviews={reviews}
-                expectedClientId={expectedClientId}
-                expectedAccessCode={expectedAccessCode}
               />
             </div>
           </CardContent>

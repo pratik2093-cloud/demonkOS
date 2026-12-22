@@ -139,12 +139,14 @@ export function TeamHubClient({
   const [copiedReset, setCopiedReset] = useState(false)
 
   const generateRandomPassword = () => {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*"
+    const values = new Uint32Array(16)
+    window.crypto.getRandomValues(values)
     let p = ""
-    for (let i = 0; i < 4; i++) {
-      p += chars.charAt(Math.floor(Math.random() * chars.length))
+    for (let i = 0; i < values.length; i++) {
+      p += chars.charAt(values[i] % chars.length)
     }
-    return `Demonk@${p}!`
+    return p
   }
 
   const handleApplyLeave = async (e: React.FormEvent) => {
@@ -1076,11 +1078,11 @@ export function TeamHubClient({
                     value={resetCustomPassword}
                     onChange={e => setResetCustomPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={12}
                     className="h-9 text-xs font-mono"
                   />
                   <p className="text-[10px] text-muted-foreground">
-                    Password will be immediately updated in Supabase Auth.
+                    Minimum 12 characters. Password will be immediately updated in Supabase Auth.
                   </p>
                 </div>
 

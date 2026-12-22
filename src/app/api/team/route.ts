@@ -1,20 +1,36 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
-import { createClient as createAdminClient } from "@supabase/supabase-js"
+import crypto from "crypto"
+import { createClient as createAdminClient, type SupabaseClient } from "@supabase/supabase-js"
+import { requireAuth, requireRole } from "@/lib/auth"
+
+const VALID_ROLES = new Set(["DIRECTOR", "PM", "DESIGNER", "ENGINEER"])
 
 function generateSecurePassword(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*"
   let randomPart = ""
-  for (let i = 0; i < 4; i++) {
-    randomPart += chars.charAt(Math.floor(Math.random() * chars.length))
+  for (let i = 0; i < 16; i++) {
+    randomPart += chars.charAt(crypto.randomInt(0, chars.length))
   }
-  return `Demonk@${randomPart}!`
+  return randomPart
 }
 
-export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+async function findAuthUserByEmail(adminSupabase: SupabaseClient<any, any, any>, email: string) {
+  let page = 1
+  const perPage = 200
+  while (true) {
+    const { data, error } = await adminSupabase.auth.admin.listUsers({ page, perPage })
+    if (error || !data?.users?.length) return null
+    const match = data.users.find(u => u.email?.toLowerCase() === email)
+    if (match) return match
+    if (data.users.length < perPage) return null
+    page++
+  }
+}
+
+export async function GET(_req: NextRequest) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const { data: members, error } = await supabase
     .from("users")
@@ -26,20 +42,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  // Role check: Only DIRECTOR or PM can add team members
-  const { data: currentUser } = await supabase
-    .from("users")
-    .select("role")
-    .or(`supabase_id.eq.${user.id},id.eq.${user.id}`)
-    .maybeSingle()
-
-  if (currentUser?.role !== "DIRECTOR" && currentUser?.role !== "PM") {
-    return NextResponse.json({ error: "Forbidden: Only Director or PM can add team members" }, { status: 403 })
-  }
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { user, role: callerRole } = auth.ctx
 
   const body = await req.json()
   const { name, email, role, password, avatarUrl } = body
@@ -51,33 +56,61 @@ export async function POST(req: NextRequest) {
   const cleanEmail = email.trim().toLowerCase()
   const cleanName = name.trim()
   const assignedRole = role || "DESIGNER"
-  const finalPassword = (password && password.trim().length >= 6) ? password.trim() : generateSecurePassword()
 
-  // Initialize Supabase Admin Client for Auth User Provisioning
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://zrinrtobzklsqjcuyjms.supabase.co"
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ""
+  if (!VALID_ROLES.has(assignedRole)) {
+    return NextResponse.json({ error: "Invalid role specified" }, { status: 400 })
+  }
+
+  // Prevent PMs from creating/promoting DIRECTOR accounts
+  if (callerRole !== "DIRECTOR" && (assignedRole === "DIRECTOR" || assignedRole === "PM")) {
+    return NextResponse.json(
+      { error: "Forbidden: Only Directors can assign DIRECTOR or PM roles" },
+      { status: 403 }
+    )
+  }
+
+  const finalPassword = (typeof password === "string" && password.trim().length >= 12)
+    ? password.trim()
+    : generateSecurePassword()
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!supabaseUrl || !serviceKey) {
+    return NextResponse.json({ error: "Server auth provisioning is not configured" }, { status: 500 })
+  }
+
   const adminSupabase = createAdminClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
+
+  // Check if user already exists in public.users before mutating Auth credentials
+  const { data: existingDbUser } = await adminSupabase
+    .from("users")
+    .select("id, role")
+    .eq("email", cleanEmail)
+    .maybeSingle()
+
+  if (existingDbUser && callerRole !== "DIRECTOR" && ["DIRECTOR", "PM"].includes(existingDbUser.role)) {
+    return NextResponse.json(
+      { error: "Forbidden: Only Directors can modify Director or PM accounts" },
+      { status: 403 }
+    )
+  }
 
   let authUserId: string | null = null
 
   // 1. Provision or update user in Supabase Auth (auth.users)
   try {
-    // Check if auth user already exists
-    const { data: userList } = await adminSupabase.auth.admin.listUsers()
-    const existingAuthUser = userList?.users?.find(u => u.email?.toLowerCase() === cleanEmail)
+    const existingAuthUser = await findAuthUserByEmail(adminSupabase, cleanEmail)
 
     if (existingAuthUser) {
       authUserId = existingAuthUser.id
-      // Update password & metadata
       await adminSupabase.auth.admin.updateUserById(authUserId, {
         password: finalPassword,
         email_confirm: true,
         user_metadata: { name: cleanName, role: assignedRole },
       })
     } else {
-      // Create new Auth user with confirmed email
       const { data: createdAuth, error: authErr } = await adminSupabase.auth.admin.createUser({
         email: cleanEmail,
         password: finalPassword,
@@ -95,13 +128,6 @@ export async function POST(req: NextRequest) {
     console.error("Auth provisioning exception:", err)
     return NextResponse.json({ error: `Failed to provision authentication account: ${err.message}` }, { status: 500 })
   }
-
-  // 2. Check if user already exists in public.users table
-  const { data: existingDbUser } = await adminSupabase
-    .from("users")
-    .select("id")
-    .eq("email", cleanEmail)
-    .maybeSingle()
 
   let finalDbUser: any = null
 

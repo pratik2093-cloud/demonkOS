@@ -1,26 +1,20 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import crypto from "crypto"
+import { requireRole, isUuid } from "@/lib/auth"
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-
-    if (!user) {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-      }
-    }
+    const auth = await requireRole(["DIRECTOR", "PM"])
+    if (!auth.ok) return auth.response
+    const { supabase } = auth.ctx
 
     const { projectId, showFinancials = false, regenerate = false } = await req.json()
 
-    if (!projectId) {
-      return NextResponse.json({ error: "Project ID is required" }, { status: 400 })
+    if (!projectId || typeof projectId !== "string" || !isUuid(projectId)) {
+      return NextResponse.json({ error: "Valid Project ID is required" }, { status: 400 })
     }
 
-    // 1. Ensure project exists in 'projects' table to satisfy foreign key constraints
+    // 1. Verify project exists before issuing a share token
     const { data: existingProject } = await supabase
       .from("projects")
       .select("id, name")
@@ -28,24 +22,7 @@ export async function POST(req: Request) {
       .maybeSingle()
 
     if (!existingProject) {
-      // Check if project exists as a contract or deal
-      const { data: contract } = await supabase
-        .from("contracts")
-        .select("id, project_id, title, client_id")
-        .eq("id", projectId)
-        .maybeSingle()
-
-      // Auto-upsert minimal project row if needed to prevent foreign key violation
-      await supabase.from("projects").upsert({
-        id: projectId,
-        name: contract?.title || "Studio Project",
-        client_id: contract?.client_id || null,
-        service_type: "DIGITAL_DESIGN",
-        status: "DISCOVERY",
-        quoted_price: 0,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
+      return NextResponse.json({ error: "Project not found" }, { status: 404 })
     }
 
     // 2. Lookup existing active share token for this project

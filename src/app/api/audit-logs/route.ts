@@ -1,26 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, requireRole } from "@/lib/auth"
+
+const ALLOWED_STATUSES = new Set(["SUCCESS", "WARNING", "SECURITY_ALERT", "FAILED"])
 
 export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  // Role guard: Only Director and PM can view full audit logs
-  const { data: userData } = await supabase
-    .from("users")
-    .select("role")
-    .eq("supabase_id", user.id)
-    .single()
-
-  if (!["DIRECTOR", "PM"].includes(userData?.role ?? "")) {
-    return NextResponse.json({ error: "Forbidden: Security logs are restricted to Directors and PMs" }, { status: 403 })
-  }
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const { searchParams } = new URL(req.url)
   const action = searchParams.get("action")
   const status = searchParams.get("status")
-  const limit = parseInt(searchParams.get("limit") || "100")
+  const parsedLimit = parseInt(searchParams.get("limit") || "100", 10)
+  const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 500) : 100
 
   let query = supabase
     .from("audit_logs")
@@ -33,39 +25,42 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await query
   if (error) {
-    // If table doesn't exist yet, return empty list gracefully
     return NextResponse.json([])
   }
   return NextResponse.json(data ?? [])
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient()
+  // Require authentication so anonymous callers cannot forge/flood audit logs
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase, user } = auth.ctx
+
   const body = await req.json()
   const { action, resourceType, resourceId, details, status } = body
 
-  if (!action || !resourceType) {
+  if (!action || typeof action !== "string" || !resourceType || typeof resourceType !== "string") {
     return NextResponse.json({ error: "action and resourceType required" }, { status: 400 })
   }
 
-  const { data: { user } } = await supabase.auth.getUser()
-  const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "127.0.0.1"
-  const userAgent = req.headers.get("user-agent") || ""
+  const safeStatus = ALLOWED_STATUSES.has(status) ? status : "SUCCESS"
+  const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown"
+  const userAgent = (req.headers.get("user-agent") || "").slice(0, 500)
   const now = new Date().toISOString()
 
   const { data, error } = await supabase
     .from("audit_logs")
     .insert({
       id: crypto.randomUUID(),
-      user_id: user?.id || "anonymous_or_public",
-      user_email: user?.email || null,
-      action,
-      resource_type: resourceType,
-      resource_id: resourceId || null,
-      ip_address: ip.split(",")[0].trim(),
+      user_id: user.id,
+      user_email: user.email || null,
+      action: action.trim().slice(0, 100),
+      resource_type: resourceType.trim().slice(0, 100),
+      resource_id: resourceId ? String(resourceId).slice(0, 128) : null,
+      ip_address: ip.split(",")[0].trim().slice(0, 64),
       user_agent: userAgent,
-      status: status || "SUCCESS",
-      details_json: details || {},
+      status: safeStatus,
+      details_json: details && typeof details === "object" ? details : {},
       created_at: now,
     })
     .select()

@@ -39,7 +39,8 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 })
 
 const ADMIN_EMAIL    = "pratik.2093@gmail.com"
-const ADMIN_PASSWORD = "1234567890"
+const ADMIN_PASSWORD = env.ADMIN_INITIAL_PASSWORD || process.env.ADMIN_INITIAL_PASSWORD
+if (!ADMIN_PASSWORD) { console.error("Missing ADMIN_INITIAL_PASSWORD in environment / .env.local"); process.exit(1) }
 const ADMIN_NAME     = "Pratik"
 const ADMIN_ROLE     = "DIRECTOR"
 

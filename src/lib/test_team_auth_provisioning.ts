@@ -4,7 +4,7 @@ import * as path from "path"
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local") })
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://zrinrtobzklsqjcuyjms.supabase.co"
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ""
 
@@ -21,8 +21,8 @@ async function testTeamAuthProvisioning() {
   const testEmail = `test_designer_${Date.now()}@demonkos.test`
   const testName = "Aarav Sharma"
   const testRole = "DESIGNER"
-  const initialPassword = "Demonk@Test1234!"
-  const updatedPassword = "Demonk@NewPassword5678!"
+  const initialPassword = process.env.TEST_INITIAL_PASSWORD || ""
+  const updatedPassword = process.env.TEST_UPDATED_PASSWORD || ""
 
   // 1. Provision user via Admin Auth API (replicating POST /api/team)
   console.log("Step 1: Provisioning new team member in auth.users and public.users...")

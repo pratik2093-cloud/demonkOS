@@ -10,14 +10,14 @@ When deploying on Vercel, navigate to **Project Settings > Environment Variables
 
 | Variable Name | Description | Example / Value |
 |---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project URL | `https://zrinrtobzklsqjcuyjms.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Public Anon Key | `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Admin Service Role Key | `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project URL | `https://<your-project-ref>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Public Anon Key | `<SET_IN_VERCEL_ENV>` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Admin Service Role Key | `<SET_IN_VERCEL_ENV>` |
 | `NEXT_PUBLIC_APP_URL` | Your production Vercel URL | `https://your-studio-os.vercel.app` (or custom domain) |
 
 *(Optional for direct Prisma pooling):*
-- `DATABASE_URL`: `postgresql://postgres.zrinrtobzklsqjcuyjms:...@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true`
-- `DIRECT_URL`: `postgresql://postgres.zrinrtobzklsqjcuyjms:...@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres`
+- `DATABASE_URL`: `postgresql://postgres.<your-project-ref>:<your-db-password>@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true`
+- `DIRECT_URL`: `postgresql://postgres.<your-project-ref>:<your-db-password>@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres`
 
 ---
 
@@ -66,7 +66,7 @@ npx vercel --prod
 
 ## 🔒 Supabase Authentication Redirect URLs
 
-In your [Supabase Dashboard](https://supabase.com/dashboard/project/zrinrtobzklsqjcuyjms/auth/url-configuration):
+In your [Supabase Dashboard](https://supabase.com/dashboard/project/<your-project-ref>/auth/url-configuration):
 1. Navigate to **Authentication > URL Configuration**.
 2. Set **Site URL** to: `https://your-studio-os.vercel.app` (or your custom domain).
 3. Add **Redirect URLs**:

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import crypto from "crypto"
 import { createClient } from "@/lib/supabase/server"
 import { getMemoryDeals, saveMemoryDeal, DealRecord } from "@/lib/deals_store"
 
@@ -90,8 +91,8 @@ export async function POST(req: NextRequest) {
   }
 
   const dealId = crypto.randomUUID()
-  const contractNumber = `CNT-2026-${String(Math.floor(Math.random() * 9000) + 1000)}`
-  const signingToken = `token-deal-${Date.now()}`
+  const contractNumber = `CNT-2026-${String(crypto.randomInt(1000, 10000))}`
+  const signingToken = crypto.randomBytes(24).toString("base64url")
 
   const newDeal: DealRecord = {
     id: dealId,

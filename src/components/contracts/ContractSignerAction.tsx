@@ -9,9 +9,11 @@ import { ShieldCheck, CheckCircle2 } from "lucide-react"
 export function ContractSignerAction({
   contractId,
   contractNumber,
+  signingToken,
 }: {
   contractId: string
   contractNumber: string
+  signingToken?: string
 }) {
   const [signerName, setSignerName] = useState("")
   const [signerEmail, setSignerEmail] = useState("")
@@ -35,6 +37,7 @@ export function ContractSignerAction({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          signingToken,
           signerName: signerName.trim(),
           signerEmail: signerEmail.trim(),
           signerTitle: signerTitle.trim() || "Authorized Client Signatory",

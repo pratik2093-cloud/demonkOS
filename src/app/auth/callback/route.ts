@@ -1,10 +1,11 @@
 import { createClient } from "@/lib/supabase/server"
+import { getSafeRedirectPath } from "@/lib/auth"
 import { NextResponse } from "next/server"
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get("code")
-  const next = searchParams.get("next") ?? "/dashboard"
+  const next = getSafeRedirectPath(searchParams.get("next"), origin, "/dashboard")
 
   if (code) {
     const supabase = await createClient()

@@ -26,6 +26,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
+  const { data: userData } = await supabase.from("users").select("role").eq("supabase_id", user.id).maybeSingle()
+  const role = userData?.role ?? "DESIGNER"
+
   const body = await req.json()
   const { name, clientId, serviceType, profitMarginPct, commissionPct, negotiationBufferPct, useCustomPricing, stages, status } = body
 
@@ -34,6 +37,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
     const { error } = await supabase.from("projects").update({ status, updated_at: new Date().toISOString() }).eq("id", id)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ success: true })
+  }
+
+  // Full project / pricing edits require DIRECTOR or PM
+  if (!["DIRECTOR", "PM"].includes(role)) {
+    return NextResponse.json({ error: "Forbidden: Only Directors and PMs can edit project scope or pricing" }, { status: 403 })
+  }
+
+  // Respect pricing_locked flag
+  const { data: existingProject } = await supabase
+    .from("projects")
+    .select("pricing_locked")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (!existingProject) {
+    return NextResponse.json({ error: "Project not found" }, { status: 404 })
+  }
+  if (existingProject.pricing_locked && role !== "DIRECTOR") {
+    return NextResponse.json({ error: "Project pricing is locked" }, { status: 409 })
   }
 
   const result = calculateFullProject(stages ?? [], profitMarginPct, commissionPct, negotiationBufferPct)

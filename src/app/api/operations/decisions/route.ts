@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
 import { getProjectDecisions, createProjectDecision } from "@/lib/operations_store"
+import { requireAuth } from "@/lib/auth"
 
 export async function GET(request: Request) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
     const projectId = searchParams.get("projectId") || undefined
@@ -14,6 +17,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     if (!body.project_id || !body.title) {

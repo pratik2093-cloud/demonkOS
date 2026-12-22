@@ -1,10 +1,20 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
-import { generateClientCredentials, verifyClientCredentials } from "@/lib/client_portal_security"
+import { createAdminClient } from "@/lib/supabase/admin"
+import {
+  generateClientCredentials,
+  verifyClientCredentials,
+  createPortalSessionToken,
+  PORTAL_COOKIE_NAME,
+} from "@/lib/client_portal_security"
+import { isSafeToken } from "@/lib/auth"
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   try {
     const { token } = await params
+    if (!isSafeToken(token)) {
+      return NextResponse.json({ error: "Invalid portal link" }, { status: 400 })
+    }
+
     const body = await req.json()
     const { clientId, accessCode } = body
 
@@ -12,25 +22,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       return NextResponse.json({ error: "Client ID and Password are required" }, { status: 400 })
     }
 
-    const supabase = await createClient()
+    const admin = await createAdminClient()
 
-    const { data: shareToken, error: tokenError } = await supabase
+    const { data: shareToken, error: tokenError } = await admin
       .from("client_share_tokens")
-      .select("*, project:projects(*, client:clients(*))")
+      .select("id, project_id, is_active, project:projects(id, name, client:clients(id, name))")
       .eq("token", token)
       .eq("is_active", true)
-      .single()
+      .maybeSingle()
 
     if (tokenError || !shareToken) {
       return NextResponse.json({ error: "Invalid or expired portal link" }, { status: 404 })
     }
 
+    const projectData = Array.isArray(shareToken.project) ? shareToken.project[0] : shareToken.project
     const projectId = shareToken.project_id
-    const clientData = Array.isArray(shareToken.project?.client)
-      ? shareToken.project?.client[0]
-      : shareToken.project?.client
+    const clientData = Array.isArray(projectData?.client)
+      ? projectData?.client[0]
+      : projectData?.client
 
-    const isValid = verifyClientCredentials(projectId, clientId, accessCode, clientData?.id)
+    const isValid = verifyClientCredentials(projectId, String(clientId), String(accessCode), clientData?.id)
 
     if (!isValid) {
       return NextResponse.json(
@@ -40,17 +51,40 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     }
 
     const credentials = generateClientCredentials(projectId, clientData?.id)
+    const sessionValue = createPortalSessionToken(token, projectId)
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       credentials: {
         clientId: credentials.clientId,
-        projectName: shareToken.project?.name,
+        projectName: projectData?.name,
         clientName: clientData?.name,
       },
     })
-  } catch (err: any) {
+
+    response.cookies.set(PORTAL_COOKIE_NAME, sessionValue, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24,
+    })
+
+    return response
+  } catch (err) {
     console.error("Error authenticating client portal:", err)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
+}
+
+export async function DELETE() {
+  const response = NextResponse.json({ success: true })
+  response.cookies.set(PORTAL_COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  })
+  return response
 }
