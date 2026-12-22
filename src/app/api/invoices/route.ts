@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { SUPPORTED_CURRENCIES, CurrencyCode, convertToINR } from "@/lib/currencies"
+import { requireRole } from "@/lib/auth"
 
 export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const projectId = new URL(req.url).searchParams.get("projectId")
   let query = supabase

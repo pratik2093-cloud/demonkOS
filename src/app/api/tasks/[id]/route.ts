@@ -111,7 +111,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Params }) 
     await supabase.from("subtasks").delete().in("id", subIds)
   }
   await supabase.from("timelogs").delete().eq("task_id", id)
-  await supabase.from("audit_logs").delete().eq("resource_id", id)
   await supabase.from("tasks").delete().eq("id", id)
 
   return NextResponse.json({ success: true })

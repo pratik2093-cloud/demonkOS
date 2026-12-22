@@ -78,7 +78,6 @@ let MEMORY_DEALS: DealRecord[] = [
     lead_status: "HOT",
     template_id: "tpl-web-master",
     contract_number: "SOW-202608-0001",
-    signing_token: "vyom-token-2026",
     sop_markdown: "## High-Security Telemetry Portal SOP\n- Weekly sprint reviews with technical team\n- ISO 27001 compliant code handoff via private GitHub repo\n- Milestone payment split: 40% Advance, 30% Alpha, 30% Final Delivery",
     vault_documents: [
       { title: "Defense NDA & Clearance Form", type: "NDA", url: "https://drive.google.com/file/d/vyom-nda-signed", created_at: new Date().toISOString() },

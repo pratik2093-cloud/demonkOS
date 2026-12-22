@@ -69,7 +69,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
     <div>
       <div className="flex items-center justify-between mb-4">
         <ProjectTabNav projectId={id} />
-        <Link href={`/api/proposals/${id}`} target="_blank">
+        <Link href={`/api/proposals/${id}`} target="_blank" rel="noopener noreferrer">
           <Button variant="outline" size="sm" className="gap-1.5 text-xs shrink-0">
             <FileDown className="h-3.5 w-3.5" /> Proposal PDF
           </Button>

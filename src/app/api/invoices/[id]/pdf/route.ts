@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { requireRole } from "@/lib/auth"
+import { requireRole, isUuid } from "@/lib/auth"
 
 type Params = Promise<{ id: string }>
 
@@ -8,6 +8,7 @@ export async function GET(_req: NextRequest, { params }: { params: Params }) {
   if (!auth.ok) return auth.response
   const { supabase } = auth.ctx
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid invoice ID" }, { status: 400 })
 
   const { data: inv, error } = await supabase
     .from("invoices")

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { requireRole } from "@/lib/auth"
+import { requireRole, isUuid } from "@/lib/auth"
 
 export async function PATCH(
   req: NextRequest,
@@ -9,6 +9,7 @@ export async function PATCH(
   if (!auth.ok) return auth.response
   const { supabase } = auth.ctx
   const { id } = await props.params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid purchase order ID" }, { status: 400 })
 
   const body = await req.json()
   const { status, deliveryDate, amount, notes } = body
@@ -28,7 +29,7 @@ export async function PATCH(
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Failed to update purchase order" }, { status: 500 })
   return NextResponse.json(data)
 }
 
@@ -40,8 +41,9 @@ export async function DELETE(
   if (!auth.ok) return auth.response
   const { supabase } = auth.ctx
   const { id } = await props.params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid purchase order ID" }, { status: 400 })
 
   const { error } = await supabase.from("purchase_orders").delete().eq("id", id)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Failed to delete purchase order" }, { status: 500 })
   return NextResponse.json({ success: true })
 }

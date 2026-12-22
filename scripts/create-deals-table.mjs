@@ -70,8 +70,10 @@ async function run() {
     ALTER TABLE public.deals ENABLE ROW LEVEL SECURITY;
 
     DO $$ BEGIN
-      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='deals' AND policyname='deals_allow_all') THEN
-        CREATE POLICY deals_allow_all ON public.deals FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='deals' AND policyname='deals_pm_all') THEN
+        CREATE POLICY deals_pm_all ON public.deals FOR ALL TO authenticated
+          USING (EXISTS (SELECT 1 FROM public.users u WHERE u.supabase_id = auth.uid()::text AND u.role IN ('DIRECTOR', 'PM')))
+          WITH CHECK (EXISTS (SELECT 1 FROM public.users u WHERE u.supabase_id = auth.uid()::text AND u.role IN ('DIRECTOR', 'PM')));
       END IF;
     END $$;
 

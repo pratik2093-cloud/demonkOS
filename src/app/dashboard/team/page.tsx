@@ -13,15 +13,24 @@ export default async function TeamPage() {
 
   const todayStr = new Date().toISOString().split("T")[0]
 
+  let { data: userData } = await supabase
+    .from("users")
+    .select("role, name, id, supabase_id, email")
+    .eq("supabase_id", user.id)
+    .maybeSingle()
+
+  if (!userData) {
+    const res = await supabase.from("users").select("role, name, id, supabase_id, email").eq("id", user.id).maybeSingle()
+    userData = res.data
+  }
+
   const [
-    { data: userData },
     { data: dbUsers },
     { data: attendance },
     { data: leaves },
     { data: projects },
     { data: tasks },
   ] = await Promise.all([
-    supabase.from("users").select("role, name, id, supabase_id, email").or(`supabase_id.eq.${user.id},id.eq.${user.id}`).maybeSingle(),
     supabase.from("users").select("id, name, role, email, avatar_url, supabase_id, created_at").order("name"),
     supabase.from("attendance").select("*").eq("date", todayStr),
     supabase.from("leave_requests").select("*").order("created_at", { ascending: false }),

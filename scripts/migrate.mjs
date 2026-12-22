@@ -45,11 +45,7 @@ const MIGRATIONS = [
     updated_at TIMESTAMPTZ DEFAULT NOW()
   )` },
   { desc: "subtasks RLS", sql: `ALTER TABLE subtasks ENABLE ROW LEVEL SECURITY` },
-  { desc: "subtasks policy", sql: `DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='subtasks' AND policyname='subtasks_all') THEN
-      CREATE POLICY subtasks_all ON subtasks FOR ALL TO authenticated USING (true) WITH CHECK (true);
-    END IF;
-  END $$` },
+  { desc: "subtasks policy", sql: `SELECT 'Apply prisma/migrations/20261222_security_hardening_rls.sql for RLS policies'` },
   { desc: "CREATE microtasks", sql: `CREATE TABLE IF NOT EXISTS microtasks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     subtask_id UUID NOT NULL REFERENCES subtasks(id) ON DELETE CASCADE,
@@ -62,11 +58,7 @@ const MIGRATIONS = [
     updated_at TIMESTAMPTZ DEFAULT NOW()
   )` },
   { desc: "microtasks RLS", sql: `ALTER TABLE microtasks ENABLE ROW LEVEL SECURITY` },
-  { desc: "microtasks policy", sql: `DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='microtasks' AND policyname='microtasks_all') THEN
-      CREATE POLICY microtasks_all ON microtasks FOR ALL TO authenticated USING (true) WITH CHECK (true);
-    END IF;
-  END $$` },
+  { desc: "microtasks policy", sql: `SELECT 'Apply prisma/migrations/20261222_security_hardening_rls.sql for RLS policies'` },
   { desc: "timelogs.sub_task_id", sql: `ALTER TABLE timelogs ADD COLUMN IF NOT EXISTS sub_task_id UUID REFERENCES subtasks(id) ON DELETE SET NULL` },
   { desc: "idx_subtasks_task",    sql: `CREATE INDEX IF NOT EXISTS idx_subtasks_task_id ON subtasks(task_id)` },
   { desc: "idx_subtasks_proj",    sql: `CREATE INDEX IF NOT EXISTS idx_subtasks_project_id ON subtasks(project_id)` },

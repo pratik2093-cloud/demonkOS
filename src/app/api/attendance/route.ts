@@ -8,23 +8,31 @@ export async function GET(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
+  const { data: caller } = await supabase
+    .from("users")
+    .select("id, role")
+    .eq("supabase_id", user.id)
+    .maybeSingle()
+
+  const isManager = ["DIRECTOR", "PM"].includes(caller?.role ?? "")
+  const ownIds = Array.from(new Set([caller?.id, user.id].filter(Boolean) as string[]))
   const { searchParams } = new URL(req.url)
   const date = searchParams.get("date") || new Date().toISOString().split("T")[0]
 
-  // Fetch today's attendance for all team members
-  const { data: attendanceList, error } = await supabase
+  let query = supabase
     .from("attendance")
     .select("*, users(id, name, role, email)")
     .eq("date", date)
+  if (!isManager) query = query.in("user_id", ownIds)
+
+  const { data: attendanceList, error } = await query
 
   if (error) {
-    // If foreign key relation isn't present, fallback query
-    const { data: fallback, error: fbErr } = await supabase
-      .from("attendance")
-      .select("*")
-      .eq("date", date)
+    let fbQuery = supabase.from("attendance").select("*").eq("date", date)
+    if (!isManager) fbQuery = fbQuery.in("user_id", ownIds)
+    const { data: fallback, error: fbErr } = await fbQuery
 
-    if (fbErr) return NextResponse.json({ error: fbErr.message }, { status: 500 })
+    if (fbErr) return NextResponse.json({ error: "Failed to load attendance" }, { status: 500 })
     return NextResponse.json(fallback ?? [])
   }
 
@@ -36,12 +44,21 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  // Resolve user DB record
-  const { data: dbUser } = await supabase
+  // Resolve user DB record without .or() string interpolation
+  let { data: dbUser } = await supabase
     .from("users")
     .select("id, name, role, supabase_id")
-    .or(`supabase_id.eq.${user.id},id.eq.${user.id}`)
+    .eq("supabase_id", user.id)
     .maybeSingle()
+
+  if (!dbUser) {
+    const res = await supabase
+      .from("users")
+      .select("id, name, role, supabase_id")
+      .eq("id", user.id)
+      .maybeSingle()
+    dbUser = res.data
+  }
 
   const targetUserId = dbUser?.id || user.id
   const userIdsToCheck = [targetUserId, user.id].filter(Boolean)

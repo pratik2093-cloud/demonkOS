@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { getMemberProfile, reconcileTeamMembers } from "@/lib/resources_store"
 import { MemberProfileDetailClient } from "@/components/team/MemberProfileDetailClient"
+import { isSafeToken } from "@/lib/auth"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -10,19 +11,34 @@ type Params = Promise<{ id: string }>
 
 export default async function MemberDetailPage({ params }: { params: Params }) {
   const { id } = await params
+  if (!isSafeToken(id)) redirect("/dashboard/team")
+
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
+  let { data: currentUserData } = await supabase
+    .from("users")
+    .select("role, name, id, supabase_id")
+    .eq("supabase_id", user.id)
+    .maybeSingle()
+
+  if (!currentUserData) {
+    const res = await supabase.from("users").select("role, name, id, supabase_id").eq("id", user.id).maybeSingle()
+    currentUserData = res.data
+  }
+
+  let { data: dbUser } = await supabase.from("users").select("*").eq("id", id).maybeSingle()
+  if (!dbUser) {
+    const res = await supabase.from("users").select("*").eq("supabase_id", id).maybeSingle()
+    dbUser = res.data
+  }
+
   const [
-    { data: currentUserData },
-    { data: dbUser },
     { data: allUsers },
     { data: userTasks },
     { data: userTimelogs },
   ] = await Promise.all([
-    supabase.from("users").select("role, name, id, supabase_id").or(`supabase_id.eq.${user.id},id.eq.${user.id}`).maybeSingle(),
-    supabase.from("users").select("*").or(`id.eq.${id},supabase_id.eq.${id}`).maybeSingle(),
     supabase.from("users").select("id, name, role, email, avatar_url, supabase_id, created_at"),
     supabase.from("tasks").select("id, name, status, estimated_hours, actual_hours, project_id, projects(name), project_stages(stage_name)"),
     supabase.from("timelogs").select("id, hours_logged, description, created_at, tasks(name), projects(name)").order("created_at", { ascending: false }).limit(10),

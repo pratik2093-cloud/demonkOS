@@ -1,25 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireRole, isUuid } from "@/lib/auth"
 
 export async function PATCH(
   req: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
-  const params = await props.params
-  const { id } = params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const { data: userData } = await supabase
-    .from("users")
-    .select("role, name")
-    .eq("supabase_id", user.id)
-    .single()
-
-  if (!["DIRECTOR", "PM"].includes(userData?.role ?? "")) {
-    return NextResponse.json({ error: "Forbidden: only Directors and PMs can approve leave" }, { status: 403 })
-  }
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase, user, name } = auth.ctx
+  const { id } = await props.params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid leave request ID" }, { status: 400 })
 
   const body = await req.json()
   const { status } = body // 'APPROVED' | 'REJECTED'
@@ -34,13 +24,13 @@ export async function PATCH(
     .from("leave_requests")
     .update({
       status,
-      approved_by: userData?.name ?? user.id,
+      approved_by: name ?? user.id,
       updated_at: now,
     })
     .eq("id", id)
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Failed to update leave request" }, { status: 500 })
   return NextResponse.json(data)
 }

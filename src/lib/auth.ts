@@ -95,3 +95,16 @@ export function isUuid(value: string): boolean {
 export function isSafeToken(value: string): boolean {
   return SAFE_TOKEN_RE.test(value)
 }
+
+/**
+ * Validates that a user-supplied URL uses strictly http: or https: scheme.
+ */
+export function isSafeHttpUrl(rawUrl: string): boolean {
+  if (!rawUrl || typeof rawUrl !== "string") return false
+  try {
+    const parsed = new URL(rawUrl.trim())
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+  } catch {
+    return false
+  }
+}
