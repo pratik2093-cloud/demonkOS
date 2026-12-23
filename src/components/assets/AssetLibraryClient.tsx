@@ -232,7 +232,7 @@ export function AssetLibraryClient({ projectId, initialAssets, role }: AssetLibr
                 <a 
                   href={asset.url || '#'} 
                   target="_blank" 
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 transition-colors shrink-0"
                 >
                   Open <ExternalLink className="w-3 h-3" />

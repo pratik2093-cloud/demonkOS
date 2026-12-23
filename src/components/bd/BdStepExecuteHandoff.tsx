@@ -139,7 +139,7 @@ export function BdStepExecuteHandoff({ deal, onUpdate, onBack }: Props) {
                 <a
                   href={publicSigningUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-foreground"
                 >
                   <ExternalLink className="h-4 w-4" />

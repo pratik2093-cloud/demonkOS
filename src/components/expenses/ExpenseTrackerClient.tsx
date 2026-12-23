@@ -365,7 +365,7 @@ export function ExpenseTrackerClient({
                           <a
                             href={exp.receipt_url}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" /> View Receipt

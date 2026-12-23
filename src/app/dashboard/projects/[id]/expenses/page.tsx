@@ -14,6 +14,9 @@ export default async function ExpensesPage({ params }: { params: Promise<{ id: s
 
   const { data: userData } = await supabase.from("users").select("role").eq("supabase_id", user.id).single()
   const role = userData?.role || "CREATOR"
+  if (!["DIRECTOR", "PM"].includes(role)) {
+    redirect("/dashboard")
+  }
 
   const [
     { data: project },

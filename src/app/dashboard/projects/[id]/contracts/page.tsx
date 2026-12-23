@@ -12,19 +12,21 @@ export default async function ProjectContractsPage(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
+  const { data: userData } = await supabase.from("users").select("role").eq("supabase_id", user.id).single()
+  const role = userData?.role ?? "DESIGNER"
+  if (!["DIRECTOR", "PM"].includes(role)) {
+    redirect("/dashboard")
+  }
+
   const [
-    { data: userData },
     { data: project },
     { data: contracts },
   ] = await Promise.all([
-    supabase.from("users").select("role").eq("supabase_id", user.id).single(),
     supabase.from("projects").select("id, name, client_id, quoted_price, status").eq("id", id).single(),
     supabase.from("contracts").select("*").eq("project_id", id).order("created_at", { ascending: false }),
   ])
 
   if (!project) redirect("/dashboard/projects")
-
-  const role = userData?.role ?? "DESIGNER"
 
   return (
     <div className="space-y-4">

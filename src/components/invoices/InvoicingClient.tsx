@@ -507,7 +507,7 @@ export function InvoicingClient({ projectId, quotedPrice, initialInvoices, clien
                                   <a
                                     href={inv.payment_receipt_url}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     className="text-primary hover:text-primary/80"
                                     title="View Bank Receipt"
                                   >
