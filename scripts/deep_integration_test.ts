@@ -1,4 +1,4 @@
-import { calculateWaterfall, calculateStage, formatINR } from "./pricing"
+import { calculateWaterfall, calculateStage, formatINR } from "../src/lib/pricing"
 
 interface TestResult {
   suite: string

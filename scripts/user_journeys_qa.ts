@@ -1,7 +1,7 @@
-import { formatINR } from "./pricing"
-import { getMemoryDeals, getMemoryDeal } from "./deals_store"
-import { getMemberProfile, DEFAULT_TEAM_PROFILES } from "./resources_store"
-import { MASTER_TEMPLATES } from "./templates"
+import { formatINR } from "../src/lib/pricing"
+import { getMemoryDeals, getMemoryDeal } from "../src/lib/deals_store"
+import { getMemberProfile, DEFAULT_TEAM_PROFILES } from "../src/lib/resources_store"
+import { MASTER_TEMPLATES } from "../src/lib/templates"
 
 async function runUserJourneysQA() {
   console.log("\n==========================================================================================")

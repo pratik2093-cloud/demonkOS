@@ -1,4 +1,4 @@
-import { getMemoryDeals, getMemoryDeal } from "./deals_store"
+import { getMemoryDeals, getMemoryDeal } from "../src/lib/deals_store"
 
 async function testContractSigningPortal() {
   console.log("\n==========================================================================================")

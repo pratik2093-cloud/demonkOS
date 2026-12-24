@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js"
-import { MASTER_TEMPLATES } from "./templates"
-import { calculateStage, calculateWaterfall } from "./pricing"
+import { MASTER_TEMPLATES } from "../src/lib/templates"
+import { calculateStage, calculateWaterfall } from "../src/lib/pricing"
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ""

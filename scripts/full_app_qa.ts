@@ -1,6 +1,6 @@
-import { calculateWaterfall, calculateStage, formatINR } from "./pricing"
-import { MASTER_TEMPLATES } from "./templates"
-import { getMemoryDeals, getMemoryDeal, saveMemoryDeal } from "./deals_store"
+import { calculateWaterfall, calculateStage, formatINR } from "../src/lib/pricing"
+import { MASTER_TEMPLATES } from "../src/lib/templates"
+import { getMemoryDeals, getMemoryDeal, saveMemoryDeal } from "../src/lib/deals_store"
 
 interface QAResult {
   module: string

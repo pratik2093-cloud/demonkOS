@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js"
-import { MASTER_TEMPLATES, getMonkBlueprintForService } from "./templates"
+import { MASTER_TEMPLATES, getMonkBlueprintForService } from "../src/lib/templates"
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ""

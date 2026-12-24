@@ -9,7 +9,7 @@ import {
   calculateScopeVariance,
   calculateCommercialSnapshot,
   HISTORICAL_SERVICE_BENCHMARKS,
-} from "./project_intelligence"
+} from "../src/lib/project_intelligence"
 import {
   getChangeRequests,
   createChangeRequest,
@@ -23,8 +23,8 @@ import {
   updateClientRequest,
   saveProjectRetrospective,
   getProjectRetrospective,
-} from "./operations_store"
-import { evaluateAutomationRules, SYSTEM_AUTOMATION_RULES } from "./automation_engine"
+} from "../src/lib/operations_store"
+import { evaluateAutomationRules, SYSTEM_AUTOMATION_RULES } from "../src/lib/automation_engine"
 
 export async function runOperationsIntelligenceTests() {
   console.log("\n=======================================================")

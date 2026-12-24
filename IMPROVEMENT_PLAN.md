@@ -51,7 +51,7 @@ Status legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Require
     - *(Note: `InstallPwaPrompt.tsx:52` uses `deferredPrompt.prompt()`, which is the standard PWA API and should stay as-is.)*
   - **Done when:** Zero `alert()`/`confirm()` calls remain in `src/components/`, and delete/validation feedback uses styled Radix dialogs and `sonner` toasts.
 
-- [ ] **4. Resolve schema-vs-code drift (`tasks.status`, `tasks.actual_hours`/`logged_hours`, `invoices.status`)**
+- [x] **4. Resolve schema-vs-code drift (`tasks.status`, `tasks.actual_hours`/`logged_hours`, `invoices.status`)**
   - **Evidence:**
     - `tasks.status`: Prisma enum uses `NOT_STARTED`, while `20260815_complete_production_setup.sql` defaults to `'TODO'` and `20` files (`46` hits) query/write `'TODO'`.
     - `tasks.actual_hours` vs `logged_hours`: SQL creates `actual_hours` (`14` files / `30` hits), while Prisma maps `loggedHours` to `logged_hours` (`project_intelligence.ts`, `ProjectActivityTimeline.tsx`). *(Note: `timelogs.hours_logged` is consistent in both Prisma and SQL.)*
@@ -72,7 +72,7 @@ Status legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Require
   - **Targets:** `src/lib/auth.ts` (`getSafeRedirectPath`, `isUuid`, `isSafeToken`, `isSafeHttpUrl`), `src/lib/validators.ts`, `src/lib/client_portal_security.ts`, `src/lib/rate_limit.ts`, `src/lib/pricing.ts`.
   - **Done when:** `npm test` runs cleanly and passes in CI.
 
-- [ ] **7. Move ad-hoc QA, seed, and inspection scripts out of `src/lib/`**
+- [x] **7. Move ad-hoc QA, seed, and inspection scripts out of `src/lib/`**
   - **Where:** `src/lib/test_*.ts`, `src/lib/seed_*.ts`, `src/lib/check_*.ts`, `src/lib/*_qa.ts`, `src/lib/introspect_schema.ts`, `src/lib/deep_integration_test.ts`, `src/lib/deployment_smoke_audit.ts`, `src/lib/reset_and_seed_production_database.ts`, `src/lib/templates_test.ts`.
   - **Why:** Keeps `src/lib/` strictly for runtime application modules and cuts lint noise dramatically (`console.log` alone has `425` hits, mostly in these scripts).
   - **Done when:** Scripts live under `scripts/` (with `package.json` `"seed"` path updated), no app route imports them, and `tsc` + `next build` pass.

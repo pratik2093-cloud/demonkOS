@@ -99,7 +99,7 @@ interface Props {
   onTasksChange?: (tasks: Task[], subtasks: SubTask[], microtasks: MicroTask[]) => void
 }
 
-const STATUS_OPTS = ["NOT_STARTED", "IN_PROGRESS", "IN_REVIEW", "BLOCKED", "DONE"]
+const STATUS_OPTS = ["TODO", "NOT_STARTED", "IN_PROGRESS", "IN_REVIEW", "BLOCKED", "DONE"]
 const PRIORITY_OPTS = ["P1", "P2", "P3", "P4"]
 
 // ── Variance badge ────────────────────────────────────────────
@@ -214,7 +214,7 @@ export function TaskTreeClient({
       id: crypto.randomUUID(),
       stage_id: stageId === "unassigned" ? null : stageId,
       name: newTaskName.trim(),
-      status: "NOT_STARTED",
+      status: "TODO",
       assigned_to: null,
       estimated_hours: 4,
     }

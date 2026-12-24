@@ -65,6 +65,7 @@ enum RelationshipStage {
 }
 
 enum TaskStatus {
+  TODO
   NOT_STARTED
   IN_PROGRESS
   IN_REVIEW
@@ -267,8 +268,8 @@ model Task {
   stageId        String?    @map("stage_id")
   name           String
   estimatedHours Decimal    @map("estimated_hours") @db.Decimal(8, 2)
-  loggedHours    Decimal    @default(0) @map("logged_hours") @db.Decimal(8, 2)
-  status         TaskStatus @default(NOT_STARTED)
+  loggedHours    Decimal    @default(0) @map("actual_hours") @db.Decimal(8, 2)
+  status         TaskStatus @default(TODO)
   assignedTo     String?    @map("assigned_to")
   startDate      DateTime?  @map("start_date")
   dueDate        DateTime?  @map("due_date")
@@ -293,7 +294,7 @@ model SubTask {
   estimatedHours Decimal    @map("estimated_hours") @db.Decimal(8, 2)
   loggedHours    Decimal    @default(0) @map("logged_hours") @db.Decimal(8, 2)
   priority       Priority   @default(P3)
-  status         TaskStatus @default(NOT_STARTED)
+  status         TaskStatus @default(TODO)
   createdAt      DateTime   @default(now()) @map("created_at")
   updatedAt      DateTime   @updatedAt @map("updated_at")
 

@@ -1,15 +1,15 @@
 import { createClient } from "@supabase/supabase-js"
 import * as dotenv from "dotenv"
 import * as path from "path"
-import { calculateWaterfall, calculateStage, formatINR } from "./pricing"
-import { MASTER_TEMPLATES } from "./templates"
-import { getMemoryDeals, getMemoryDeal } from "./deals_store"
+import { calculateWaterfall, calculateStage, formatINR } from "../src/lib/pricing"
+import { MASTER_TEMPLATES } from "../src/lib/templates"
+import { getMemoryDeals, getMemoryDeal } from "../src/lib/deals_store"
 import {
   SUPPORTED_CURRENCIES,
   CurrencyCode,
   formatCurrency,
   convertToINR,
-} from "./currencies"
+} from "../src/lib/currencies"
 import {
   DEFAULT_DESIGN_TOKENS,
   DEFAULT_LEGAL_CLAUSES,
@@ -18,7 +18,7 @@ import {
   serializeTokensToCss,
   serializeTokensToTailwind,
   serializeTokensToFigma,
-} from "./vault_store"
+} from "../src/lib/vault_store"
 import {
   DEFAULT_TEAM_PROFILES,
   PRODUCT_DESIGN_CAPABILITIES,
@@ -32,7 +32,7 @@ import {
   updateMemberProfile,
   getContractors,
   bookContractor,
-} from "./resources_store"
+} from "../src/lib/resources_store"
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local") })
 

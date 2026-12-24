@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js"
-import { generateClientCredentials, verifyClientCredentials } from "./client_portal_security"
+import { generateClientCredentials, verifyClientCredentials } from "../src/lib/client_portal_security"
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ""

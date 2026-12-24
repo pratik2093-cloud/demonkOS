@@ -251,7 +251,7 @@ export function ClientPortalWorkspaceClient({
   const totalTasks = tasks.length
   const doneTasks = tasks.filter(t => t.status === "DONE" || t.status === "COMPLETED").length
   const inProgressTasks = tasks.filter(t => t.status === "IN_PROGRESS").length
-  const todoTasks = tasks.filter(t => t.status === "TODO" || t.status === "PENDING").length
+  const todoTasks = tasks.filter(t => t.status === "TODO" || t.status === "NOT_STARTED" || t.status === "PENDING").length
   const overallProgress =
     stages.length > 0
       ? Math.round(stages.reduce((acc, s) => acc + (s.progress || 0), 0) / stages.length)

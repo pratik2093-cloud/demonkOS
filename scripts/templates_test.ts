@@ -1,5 +1,5 @@
-import { MASTER_TEMPLATES } from "./templates"
-import { calculateStage, calculateWaterfall } from "./pricing"
+import { MASTER_TEMPLATES } from "../src/lib/templates"
+import { calculateStage, calculateWaterfall } from "../src/lib/pricing"
 
 console.log("=================================================================")
 console.log("🔍 AUDITING MASTER BLUEPRINTS (BD & PM PRE-TASKS + HIERARCHY)")

@@ -25,8 +25,8 @@ export default async function DashboardPage() {
       .select("id, name, status, health, service_type, quoted_price, clients(name)")
       .order("updated_at", { ascending: false })
       .limit(6),
-    supabase.from("invoices").select("id, invoice_number, milestone_name, total_amount, status, due_date, project_id, projects(id, name, clients(name))").in("status", ["SENT", "OVERDUE", "NOT_INVOICED"]),
-    supabase.from("tasks").select("id, name, status, estimated_hours, actual_hours, project_id, stage_id, projects(id, name), project_stages(stage_name)").in("status", ["TODO", "IN_PROGRESS", "IN_REVIEW"]).order("created_at", { ascending: false }).limit(6),
+    supabase.from("invoices").select("id, invoice_number, milestone_name, total_amount, status, due_date, project_id, projects(id, name, clients(name))").in("status", ["INVOICE_SENT", "OVERDUE", "NOT_INVOICED"]),
+    supabase.from("tasks").select("id, name, status, estimated_hours, actual_hours, project_id, stage_id, projects(id, name), project_stages(stage_name)").in("status", ["TODO", "NOT_STARTED", "IN_PROGRESS", "IN_REVIEW"]).order("created_at", { ascending: false }).limit(6),
     supabase.from("client_reviews").select("id, milestone_name, status, project_id, projects(id, name)").eq("status", "PENDING").limit(5),
   ])
 

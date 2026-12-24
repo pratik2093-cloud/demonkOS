@@ -92,7 +92,7 @@ export function ProjectActivityTimeline({
         actor: "Client Treasury",
         badgeVariant: "success",
       })
-    } else if (inv.status === "SENT") {
+    } else if (inv.status === "INVOICE_SENT") {
       events.push({
         id: `evt-inv-sent-${inv.id}`,
         timestamp: inv.created_at || new Date().toISOString(),

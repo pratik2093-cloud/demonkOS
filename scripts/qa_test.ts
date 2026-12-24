@@ -1,4 +1,4 @@
-import { calculateFullProject, formatINR } from "./pricing"
+import { calculateFullProject, formatINR } from "../src/lib/pricing"
 
 function runQA() {
   console.log("=== STARTING QA VERIFICATION SUITE ===")

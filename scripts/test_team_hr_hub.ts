@@ -7,7 +7,7 @@ import {
   addContractor,
   deleteContractor,
   bookContractor,
-} from "./resources_store"
+} from "../src/lib/resources_store"
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ""

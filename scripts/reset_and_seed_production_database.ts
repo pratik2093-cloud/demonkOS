@@ -1,8 +1,8 @@
 import { createClient } from "@supabase/supabase-js"
 import * as dotenv from "dotenv"
 import * as path from "path"
-import { MASTER_TEMPLATES, getMonkBlueprintForService } from "./templates"
-import { generateClientCredentials } from "./client_portal_security"
+import { MASTER_TEMPLATES, getMonkBlueprintForService } from "../src/lib/templates"
+import { generateClientCredentials } from "../src/lib/client_portal_security"
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local") })
 

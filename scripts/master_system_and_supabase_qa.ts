@@ -1,25 +1,25 @@
 import { createClient } from "@supabase/supabase-js"
 import * as dotenv from "dotenv"
 import * as path from "path"
-import { calculateWaterfall, calculateStage, calculateFullProject, formatINR } from "./pricing"
-import { MASTER_TEMPLATES, getMonkBlueprintForService } from "./templates"
-import { getStagesForServiceType, SERVICE_TYPES } from "../components/projects/ProjectEditor"
-import { generateClientCredentials, verifyClientCredentials } from "./client_portal_security"
-import { getMemoryDeals, getMemoryDeal } from "./deals_store"
-import { convertToINR, formatCurrency, SUPPORTED_CURRENCIES } from "./currencies"
+import { calculateWaterfall, calculateStage, calculateFullProject, formatINR } from "../src/lib/pricing"
+import { MASTER_TEMPLATES, getMonkBlueprintForService } from "../src/lib/templates"
+import { getStagesForServiceType, SERVICE_TYPES } from "../src/components/projects/ProjectEditor"
+import { generateClientCredentials, verifyClientCredentials } from "../src/lib/client_portal_security"
+import { getMemoryDeals, getMemoryDeal } from "../src/lib/deals_store"
+import { convertToINR, formatCurrency, SUPPORTED_CURRENCIES } from "../src/lib/currencies"
 import {
   DEFAULT_DESIGN_TOKENS,
   serializeTokensToCss,
   serializeTokensToTailwind,
   serializeTokensToFigma,
-} from "./vault_store"
+} from "../src/lib/vault_store"
 import {
   getTeamResources,
   getMemberProfile,
   updateMemberProfile,
   getContractors,
   bookContractor,
-} from "./resources_store"
+} from "../src/lib/resources_store"
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local") })
 
