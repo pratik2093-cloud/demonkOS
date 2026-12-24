@@ -186,7 +186,7 @@ export default async function PublicContractSigningPage({
               <div>
                 <p className="text-sm font-bold text-emerald-900">Agreement Digitally Executed &amp; Locked</p>
                 <p className="text-xs text-emerald-700">
-                  Signed on {new Date(contractData.signed_at || Date.now()).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' })}
+                  Signed on {contractData.signed_at ? new Date(contractData.signed_at).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' }) : 'Recorded'}
                 </p>
               </div>
             </div>

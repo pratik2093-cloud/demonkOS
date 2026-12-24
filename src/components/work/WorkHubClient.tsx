@@ -324,45 +324,43 @@ export function WorkHubClient({
   }
 
   // Filter Tasks by Project, Status, Priority & Search
-  const filteredTasks = useMemo(() => {
-    return tasks.filter(task => {
-      // 1. Project Filter
-      if (selectedProjectId !== "ALL" && task.projectId !== selectedProjectId) {
-        return false
-      }
+  const filteredTasks = tasks.filter(task => {
+    // 1. Project Filter
+    if (selectedProjectId !== "ALL" && task.projectId !== selectedProjectId) {
+      return false
+    }
 
-      // 2. Search query filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase()
-        const match =
-          task.name.toLowerCase().includes(q) ||
-          task.projectName.toLowerCase().includes(q) ||
-          task.stageName.toLowerCase().includes(q)
-        if (!match) return false
-      }
+    // 2. Search query filter
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      const match =
+        task.name.toLowerCase().includes(q) ||
+        task.projectName.toLowerCase().includes(q) ||
+        task.stageName.toLowerCase().includes(q)
+      if (!match) return false
+    }
 
-      // 3. Priority filter
-      if (selectedPriority !== "ALL" && task.priority !== selectedPriority) {
-        return false
-      }
+    // 3. Priority filter
+    if (selectedPriority !== "ALL" && task.priority !== selectedPriority) {
+      return false
+    }
 
-      // 4. Status tab filter
-      switch (activeFilter) {
-        case "PRE_TASKS":
-          return !!task.isPreTask
-        case "IN_PROGRESS":
-          return task.status === "IN_PROGRESS"
-        case "TODO":
-          return task.status === "TODO"
-        case "NEEDS_REVIEW":
-          return task.status === "IN_REVIEW"
-        case "DONE":
-          return task.status === "DONE"
-        default:
-          return true
-      }
-    })
-  }, [tasks, selectedProjectId, searchQuery, selectedPriority, activeFilter])
+    // 4. Status tab filter
+    switch (activeFilter) {
+      case "PRE_TASKS":
+        return !!task.isPreTask
+      case "IN_PROGRESS":
+        return task.status === "IN_PROGRESS"
+      case "TODO":
+        return task.status === "TODO"
+      case "NEEDS_REVIEW":
+        return task.status === "IN_REVIEW"
+      case "DONE":
+        return task.status === "DONE"
+      default:
+        return true
+    }
+  })
 
   // Compute Task counts per Project
   const projectTaskCounts = useMemo(() => {

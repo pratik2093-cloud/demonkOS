@@ -59,7 +59,11 @@ export function PurchaseOrderClient({
   const [activeTab, setActiveTab] = useState("ALL")
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
-  useEffect(() => { setPOs(initialPOs) }, [initialPOs])
+  const [prevInitialPOs, setPrevInitialPOs] = useState(initialPOs)
+  if (prevInitialPOs !== initialPOs) {
+    setPrevInitialPOs(initialPOs)
+    setPOs(initialPOs)
+  }
 
   const handleCreatePO = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -16,7 +16,7 @@ export function InstallPwaPrompt() {
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as any).standalone === true
 
-    setIsStandalone(isStandaloneMode)
+    queueMicrotask(() => setIsStandalone(isStandaloneMode))
 
     if (isStandaloneMode) return
 
@@ -29,10 +29,9 @@ export function InstallPwaPrompt() {
     // Detect iOS
     const userAgent = window.navigator.userAgent.toLowerCase()
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent)
-    setIsIOS(isIosDevice)
 
     // Listen for beforeinstallprompt (Android / Chrome)
-    const handleBeforeInstall = (e: any) => {
+    const handleBeforeInstall = (e: Event) => {
       e.preventDefault()
       setDeferredPrompt(e)
       setShowPrompt(true)
@@ -41,7 +40,10 @@ export function InstallPwaPrompt() {
     window.addEventListener("beforeinstallprompt", handleBeforeInstall)
 
     if (isIosDevice) {
-      setShowPrompt(true)
+      queueMicrotask(() => {
+        setIsIOS(true)
+        setShowPrompt(true)
+      })
     }
 
     return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall)

@@ -48,8 +48,11 @@ export function RetainerTracker({
   const [months, setMonths] = useState<RetainerMonth[]>(initialMonths)
   const [projectType, setProjectType] = useState(project.project_type || "PROJECT")
 
-  // Prop sync
-  useEffect(() => { setMonths(initialMonths) }, [initialMonths])
+  const [prevInitialMonths, setPrevInitialMonths] = useState(initialMonths)
+  if (prevInitialMonths !== initialMonths) {
+    setPrevInitialMonths(initialMonths)
+    setMonths(initialMonths)
+  }
 
   // New month modal/form state
   const [showAddForm, setShowAddForm] = useState(false)
@@ -287,7 +290,7 @@ export function RetainerTracker({
         {months.length === 0 ? (
           <Card className="p-12 text-center text-muted-foreground text-sm">
             <Clock className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
-            No retainer months configured yet. Click "Add Month" above to set your first monthly allowance.
+            No retainer months configured yet. Click &quot;Add Month&quot; above to set your first monthly allowance.
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -360,7 +363,7 @@ export function RetainerTracker({
 
                     {m.notes && (
                       <p className="text-xs text-muted-foreground italic border-t border-border/30 pt-2">
-                        "{m.notes}"
+                        &quot;{m.notes}&quot;
                       </p>
                     )}
                   </CardContent>

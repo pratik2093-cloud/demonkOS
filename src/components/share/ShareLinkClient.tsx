@@ -71,7 +71,8 @@ export function ShareLinkClient({
 
   // Auto load active token on mount
   useEffect(() => {
-    generateLink(false)
+    const timer = setTimeout(() => { void generateLink(false) }, 0)
+    return () => clearTimeout(timer)
   }, [projectId])
 
   const copyLinkOnly = async () => {

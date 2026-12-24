@@ -93,10 +93,21 @@ export function TeamHubClient({
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(initialAttendance)
   const [leaves, setLeaves] = useState<LeaveRequest[]>(initialLeaves)
 
-  // Sync props on router refresh
-  useEffect(() => { setMembers(initialMembers) }, [initialMembers])
-  useEffect(() => { setAttendance(initialAttendance) }, [initialAttendance])
-  useEffect(() => { setLeaves(initialLeaves) }, [initialLeaves])
+  const [prevInitMembers, setPrevInitMembers] = useState(initialMembers)
+  if (prevInitMembers !== initialMembers) {
+    setPrevInitMembers(initialMembers)
+    setMembers(initialMembers)
+  }
+  const [prevInitAttendance, setPrevInitAttendance] = useState(initialAttendance)
+  if (prevInitAttendance !== initialAttendance) {
+    setPrevInitAttendance(initialAttendance)
+    setAttendance(initialAttendance)
+  }
+  const [prevInitLeaves, setPrevInitLeaves] = useState(initialLeaves)
+  if (prevInitLeaves !== initialLeaves) {
+    setPrevInitLeaves(initialLeaves)
+    setLeaves(initialLeaves)
+  }
 
   // Leave form
   const [showLeaveForm, setShowLeaveForm] = useState(false)

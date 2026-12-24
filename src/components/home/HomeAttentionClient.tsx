@@ -89,10 +89,11 @@ export function HomeAttentionClient({
   const [activeTimer, setActiveTimer] = useState<ActiveTaskTimer | null>(null)
   const [todayTasks, setTodayTasks] = useState<TodayTask[]>(initialTasks)
 
-  // Sync initialTasks
-  useEffect(() => {
+  const [prevInitialTasks, setPrevInitialTasks] = useState(initialTasks)
+  if (prevInitialTasks !== initialTasks) {
+    setPrevInitialTasks(initialTasks)
     setTodayTasks(initialTasks)
-  }, [initialTasks])
+  }
 
   // Timer Tick
   useEffect(() => {

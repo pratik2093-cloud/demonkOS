@@ -59,9 +59,11 @@ export function TimelogTableClient({
   const [deleting, setDeleting] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{ id: string; ownerId: string } | null>(null)
 
-  useEffect(() => {
+  const [prevInitialLogs, setPrevInitialLogs] = useState(initialLogs)
+  if (prevInitialLogs !== initialLogs) {
+    setPrevInitialLogs(initialLogs)
     setLogs(initialLogs)
-  }, [initialLogs])
+  }
 
   // Refresh when a new log is added via the form
   useEffect(() => {

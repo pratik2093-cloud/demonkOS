@@ -491,14 +491,15 @@ export function ProjectEditor({
   }
 
   // ── Auto-save ────────────────────────────────────────────────────────────
+  const handleSaveRef = useRef<((isAutoSave?: boolean) => void) | null>(null)
   const triggerAutoSave = useCallback(() => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current)
     autoSaveTimer.current = setTimeout(() => {
-      if (!isNew) handleSave(true)
+      if (!isNew) handleSaveRef.current?.(true)
     }, 30_000)
   }, [isNew])
 
-  useEffect(() => { triggerAutoSave() }, [stages, profitMarginPct, commissionPct, negotiationBufferPct])
+  useEffect(() => { triggerAutoSave() }, [stages, profitMarginPct, commissionPct, negotiationBufferPct, triggerAutoSave])
 
   // ── Stage CRUD ───────────────────────────────────────────────────────────
   const handleStageChange = useCallback((id: string, field: keyof StageRow, value: string | number | boolean) => {
@@ -573,6 +574,10 @@ export function ProjectEditor({
       setSaving(false)
     }
   }
+
+  useEffect(() => {
+    handleSaveRef.current = handleSave
+  })
 
   async function handleLockToggle() {
     if (!pricingLocked) {

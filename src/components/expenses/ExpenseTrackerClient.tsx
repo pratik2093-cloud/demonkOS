@@ -56,9 +56,11 @@ export function ExpenseTrackerClient({
   const canEdit = ["DIRECTOR", "PM"].includes(role)
 
   const [expenses, setExpenses] = useState<Expense[]>(initialExpenses)
-  useEffect(() => {
+  const [prevInitialExpenses, setPrevInitialExpenses] = useState(initialExpenses)
+  if (prevInitialExpenses !== initialExpenses) {
+    setPrevInitialExpenses(initialExpenses)
     setExpenses(initialExpenses)
-  }, [initialExpenses])
+  }
 
   const updateExpensesState = (next: Expense[] | ((prev: Expense[]) => Expense[])) => {
     setExpenses(prev => {

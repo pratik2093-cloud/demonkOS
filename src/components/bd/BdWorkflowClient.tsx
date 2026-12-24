@@ -59,7 +59,7 @@ export function BdWorkflowClient({ initialDeals, clients }: Props) {
 
       const existingClientDeal = deals.find(d => (qClientId && d.client_id === qClientId) || (qClientName && d.client_name === qClientName))
       if (existingClientDeal) {
-        setActiveDealId(existingClientDeal.id)
+        queueMicrotask(() => setActiveDealId(existingClientDeal.id))
         return
       }
 

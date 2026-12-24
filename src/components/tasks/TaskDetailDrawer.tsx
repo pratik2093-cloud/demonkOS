@@ -134,10 +134,12 @@ export function TaskDetailDrawer({
   useEffect(() => {
     if (!taskId || !isOpen) return
 
-    setLoading(true)
+    let cancelled = false
+    queueMicrotask(() => { if (!cancelled) setLoading(true) })
     fetch(`/api/tasks/${taskId}`)
       .then(res => res.json())
       .then(data => {
+        if (cancelled) return
         if (data && data.task) {
           const t = data.task
           const fullTask: TaskDetailData = {
@@ -187,6 +189,7 @@ export function TaskDetailDrawer({
         }
       })
       .catch(err => {
+        if (cancelled) return
         console.warn("Task fetch error, fallback to initial data:", err)
         if (initialTaskData) {
           setTask(initialTaskData)
@@ -199,7 +202,8 @@ export function TaskDetailDrawer({
           setSubtasks(initialTaskData.subtasks || [])
         }
       })
-      .finally(() => setLoading(false))
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [taskId, isOpen, initialTaskData, userName])
 
   if (!isOpen || !task) return null

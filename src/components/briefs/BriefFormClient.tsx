@@ -215,7 +215,7 @@ export function BriefFormClient({ projects, clients, initialProjectId, existingB
                   <span className="text-sm font-mono font-bold text-primary">{formatINR(Number(selectedProject.quoted_price))}</span>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">Pricing snapshot is auto-captured from the project's current values.</p>
+              <p className="text-xs text-muted-foreground">Pricing snapshot is auto-captured from the project&apos;s current values.</p>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">Select a project first to see the pricing snapshot.</p>

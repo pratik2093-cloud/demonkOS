@@ -75,7 +75,11 @@ export function ContractManagerClient({
   const [isSigning, setIsSigning] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
-  useEffect(() => { setContracts(initialContracts) }, [initialContracts])
+  const [prevInitialContracts, setPrevInitialContracts] = useState(initialContracts)
+  if (prevInitialContracts !== initialContracts) {
+    setPrevInitialContracts(initialContracts)
+    setContracts(initialContracts)
+  }
 
   const copySigningLink = (token: string) => {
     const url = `${window.location.origin}/share/contract/${token}`

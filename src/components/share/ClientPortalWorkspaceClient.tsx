@@ -153,9 +153,7 @@ export function ClientPortalWorkspaceClient({
   const [isSubmittingReq, setIsSubmittingReq] = useState<boolean>(false)
   const [reqSuccessMsg, setReqSuccessMsg] = useState<string>("")
 
-  useEffect(() => {
-    setIsCheckingAuth(false)
-  }, [])
+  // Auth state is initialized server-side via initialAuthenticated prop
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -900,7 +898,7 @@ export function ClientPortalWorkspaceClient({
               <CardContent className="p-5">
                 {reviews.length === 0 ? (
                   <div className="py-12 text-center text-xs text-slate-500">
-                    No review feedback logged yet. Use the "Approve Milestone" or "Leave Feedback" buttons on any milestone to start the thread.
+                    No review feedback logged yet. Use the &quot;Approve Milestone&quot; or &quot;Leave Feedback&quot; buttons on any milestone to start the thread.
                   </div>
                 ) : (
                   <div className="space-y-3">

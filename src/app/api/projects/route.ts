@@ -15,8 +15,8 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
-  let { name, clientId, serviceType, profitMarginPct, commissionPct, negotiationBufferPct, useCustomPricing, stages } = body
-  const { spawnedFromTemplateId } = body
+  const { name, clientId, serviceType, spawnedFromTemplateId } = body
+  let { profitMarginPct, commissionPct, negotiationBufferPct, useCustomPricing, stages } = body
 
   if (!name?.trim()) return NextResponse.json({ error: "Project name required" }, { status: 400 })
 

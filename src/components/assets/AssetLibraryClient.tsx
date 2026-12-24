@@ -43,8 +43,11 @@ const getAssetIcon = (type: string) => {
 export function AssetLibraryClient({ projectId, initialAssets, role }: AssetLibraryClientProps) {
   const router = useRouter()
   const [assets, setAssets] = useState<Asset[]>(initialAssets)
-  // Sync state when server re-fetches after router.refresh()
-  useEffect(() => { setAssets(initialAssets) }, [initialAssets])
+  const [prevInitialAssets, setPrevInitialAssets] = useState(initialAssets)
+  if (prevInitialAssets !== initialAssets) {
+    setPrevInitialAssets(initialAssets)
+    setAssets(initialAssets)
+  }
   const [activeCategory, setActiveCategory] = useState("ALL")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)

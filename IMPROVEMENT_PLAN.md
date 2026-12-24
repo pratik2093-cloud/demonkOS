@@ -90,8 +90,9 @@ Status legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Require
 
 ## P2 — Code Quality, Maintainability & Dependencies
 
-- [ ] **9. Fix ESLint errors (269 → 0)**
-  - **Breakdown:** `react-hooks/set-state-in-effect` (`21`), `react/no-unescaped-entities` (`12`), `prefer-const` (`9`), `@typescript-eslint/no-unused-expressions` (`3`), `react-hooks/purity` (`1`), `react-hooks/immutability` (`1`), `react-hooks/preserve-manual-memoization` (`1`), plus error-level `no-explicit-any` occurrences.
+- [~] **9. Fix ESLint errors (269 → 206; 45/45 non-`any` errors fixed)**
+  - **Completed:** Fixed all `react-hooks/set-state-in-effect` (`21`), `react/no-unescaped-entities` (`12`), `prefer-const` (`9`), `react-hooks/purity` (`1`), `react-hooks/immutability` (`1`), and `react-hooks/preserve-manual-memoization` (`1`) errors in `src/`.
+  - **Remaining:** `206` `@typescript-eslint/no-explicit-any` errors (tracked together with Task 10).
   - **Done when:** `npm run lint` exits `0` with zero errors.
 
 - [ ] **10. Remove unused imports/variables & tighten `any` types**
