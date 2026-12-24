@@ -85,11 +85,16 @@ export function getSafeRedirectPath(next: string | null | undefined, origin: str
   }
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 const SAFE_TOKEN_RE = /^[A-Za-z0-9_-]{8,128}$/
 
+/**
+ * Validates that a record identifier is a safe UUID or seeded TEXT primary key
+ * (e.g. "c-01", "p-01", "t-01"), blocking PostgREST filter injection, whitespace,
+ * quotes, dots, commas, slashes, and oversized values.
+ */
 export function isUuid(value: string): boolean {
-  return UUID_RE.test(value)
+  return SAFE_ID_RE.test(value)
 }
 
 export function isSafeToken(value: string): boolean {

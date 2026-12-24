@@ -1,6 +1,9 @@
 import { z } from "zod"
 
-export const uuidSchema = z.string().uuid()
+export const uuidSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{1,128}$/, "Invalid ID")
 
 export const roleSchema = z.enum(["DIRECTOR", "PM", "DESIGNER", "ENGINEER"])
 

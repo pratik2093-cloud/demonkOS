@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import crypto from "crypto"
 import { requireRole } from "@/lib/auth"
 import { createShareTokenSchema, validationErrorMessage } from "@/lib/validators"
+import { generateClientCredentials } from "@/lib/client_portal_security"
 
 export async function POST(req: Request) {
   try {
@@ -19,13 +20,15 @@ export async function POST(req: Request) {
     // 1. Verify project exists before issuing a share token
     const { data: existingProject } = await supabase
       .from("projects")
-      .select("id, name")
+      .select("id, name, client_id")
       .eq("id", projectId)
       .maybeSingle()
 
     if (!existingProject) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 })
     }
+
+    const credentials = generateClientCredentials(projectId, existingProject.client_id)
 
     // 2. Lookup existing active share token for this project
     const { data: existingToken, error: checkError } = await supabase
@@ -55,6 +58,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         token: existingToken.token,
         url: `/share/${existingToken.token}`,
+        credentials,
       })
     }
 
@@ -82,12 +86,12 @@ export async function POST(req: Request) {
 
     if (insertError) {
       console.error("Error creating token:", insertError)
-      return NextResponse.json({ error: insertError.message || "Database error" }, { status: 500 })
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     }
 
-    return NextResponse.json({ token, url: `/share/${token}` })
-  } catch (err: any) {
+    return NextResponse.json({ token, url: `/share/${token}`, credentials })
+  } catch (err) {
     console.error("Error in share link generation:", err)
-    return NextResponse.json({ error: err?.message || "Internal server error" }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
