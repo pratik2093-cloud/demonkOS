@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import crypto from "crypto"
 import { getMemoryDeals, saveMemoryDeal, DealRecord } from "@/lib/deals_store"
+import { requireRole } from "@/lib/auth"
 
-export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+export async function GET(_req: NextRequest) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   try {
     // 1. Fetch contracts from Supabase as persistent BD deals
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
           template_id: "tpl-web-master",
           contract_id: c.id,
           contract_number: c.contract_number,
-          signing_token: c.signing_token || `token-${c.id}`,
+          signing_token: c.signing_token || undefined,
           sow_markdown: c.scope_markdown,
           sop_markdown: c.terms_and_conditions,
           vault_documents: [],
@@ -63,9 +64,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const body = await req.json()
   const {
@@ -90,8 +91,8 @@ export async function POST(req: NextRequest) {
   }
 
   const dealId = crypto.randomUUID()
-  const contractNumber = `CNT-2026-${String(Math.floor(Math.random() * 9000) + 1000)}`
-  const signingToken = `token-deal-${Date.now()}`
+  const contractNumber = `CNT-2026-${String(crypto.randomInt(1000, 10000))}`
+  const signingToken = crypto.randomBytes(24).toString("base64url")
 
   const newDeal: DealRecord = {
     id: dealId,

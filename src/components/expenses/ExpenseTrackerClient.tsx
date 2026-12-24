@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import {
   Plus,
   Trash2,
@@ -54,9 +56,11 @@ export function ExpenseTrackerClient({
   const canEdit = ["DIRECTOR", "PM"].includes(role)
 
   const [expenses, setExpenses] = useState<Expense[]>(initialExpenses)
-  useEffect(() => {
+  const [prevInitialExpenses, setPrevInitialExpenses] = useState(initialExpenses)
+  if (prevInitialExpenses !== initialExpenses) {
+    setPrevInitialExpenses(initialExpenses)
     setExpenses(initialExpenses)
-  }, [initialExpenses])
+  }
 
   const updateExpensesState = (next: Expense[] | ((prev: Expense[]) => Expense[])) => {
     setExpenses(prev => {
@@ -78,6 +82,7 @@ export function ExpenseTrackerClient({
   const [currency, setCurrency] = useState<CurrencyCode>("INR")
   const [receiptUrl, setReceiptUrl] = useState("")
   const [paymentRef, setPaymentRef] = useState("")
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
   const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0)
   const netMargin = quotedPrice - totalExpenses
@@ -136,12 +141,20 @@ export function ExpenseTrackerClient({
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this expense?")) return
+  const handleDelete = (id: string) => {
+    setPendingDeleteId(id)
+  }
+
+  const confirmDeleteExpense = async () => {
+    if (!pendingDeleteId) return
+    const id = pendingDeleteId
     const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" })
     if (res.ok) {
       updateExpensesState(expenses.filter(e => e.id !== id))
+      toast.success("Expense deleted")
       router.refresh()
+    } else {
+      toast.error("Failed to delete expense")
     }
   }
 
@@ -365,7 +378,7 @@ export function ExpenseTrackerClient({
                           <a
                             href={exp.receipt_url}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" /> View Receipt
@@ -397,6 +410,14 @@ export function ExpenseTrackerClient({
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={!!pendingDeleteId}
+        onOpenChange={(open) => !open && setPendingDeleteId(null)}
+        title="Delete expense?"
+        description="This will permanently remove this expense record from the project ledger."
+        onConfirm={confirmDeleteExpense}
+      />
     </div>
   )
 }

@@ -9,8 +9,11 @@ export async function POST(req: NextRequest) {
   const body = await req.json()
   const { rawText } = body
 
-  if (!rawText?.trim()) {
+  if (!rawText || typeof rawText !== "string" || !rawText.trim()) {
     return NextResponse.json({ error: "rawText is required" }, { status: 400 })
+  }
+  if (rawText.length > 20_000) {
+    return NextResponse.json({ error: "rawText exceeds 20,000 character limit" }, { status: 400 })
   }
 
   const text = rawText.toLowerCase()

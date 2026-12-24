@@ -111,7 +111,7 @@ export interface SavedView {
 
 // ── In-Memory Runtime Store (reconciled across HTTP requests) ──
 
-let MEMORY_CHANGE_REQUESTS: ChangeRequest[] = [
+const MEMORY_CHANGE_REQUESTS: ChangeRequest[] = [
   {
     id: "cr-001",
     project_id: "p-01",
@@ -132,7 +132,7 @@ let MEMORY_CHANGE_REQUESTS: ChangeRequest[] = [
   }
 ]
 
-let MEMORY_PROJECT_RISKS: ProjectRisk[] = [
+const MEMORY_PROJECT_RISKS: ProjectRisk[] = [
   {
     id: "risk-001",
     project_id: "p-01",
@@ -150,7 +150,7 @@ let MEMORY_PROJECT_RISKS: ProjectRisk[] = [
   }
 ]
 
-let MEMORY_PROJECT_DECISIONS: ProjectDecision[] = [
+const MEMORY_PROJECT_DECISIONS: ProjectDecision[] = [
   {
     id: "dec-001",
     project_id: "p-01",
@@ -164,7 +164,7 @@ let MEMORY_PROJECT_DECISIONS: ProjectDecision[] = [
   }
 ]
 
-let MEMORY_CLIENT_REQUESTS: ClientRequest[] = [
+const MEMORY_CLIENT_REQUESTS: ClientRequest[] = [
   {
     id: "req-001",
     project_id: "p-01",
@@ -178,9 +178,9 @@ let MEMORY_CLIENT_REQUESTS: ClientRequest[] = [
   }
 ]
 
-let MEMORY_RETROSPECTIVES: ProjectRetrospective[] = []
+const MEMORY_RETROSPECTIVES: ProjectRetrospective[] = []
 
-let MEMORY_SAVED_VIEWS: SavedView[] = [
+const MEMORY_SAVED_VIEWS: SavedView[] = [
   {
     id: "view-01",
     user_id: "user-default",

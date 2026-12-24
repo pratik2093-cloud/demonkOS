@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import { formatINR } from "@/lib/pricing"
 import { Package, Plus, Printer, CheckCircle2, Clock, Truck, Layers, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -55,8 +57,13 @@ export function PurchaseOrderClient({
   const [currency, setCurrency] = useState("INR")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [activeTab, setActiveTab] = useState("ALL")
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
-  useEffect(() => { setPOs(initialPOs) }, [initialPOs])
+  const [prevInitialPOs, setPrevInitialPOs] = useState(initialPOs)
+  if (prevInitialPOs !== initialPOs) {
+    setPrevInitialPOs(initialPOs)
+    setPOs(initialPOs)
+  }
 
   const handleCreatePO = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -105,10 +112,20 @@ export function PurchaseOrderClient({
     })
   }
 
-  const deletePO = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this purchase order?")) return
+  const deletePO = (id: string) => {
+    setPendingDeleteId(id)
+  }
+
+  const confirmDeletePO = async () => {
+    if (!pendingDeleteId) return
+    const id = pendingDeleteId
+    const res = await fetch(`/api/purchase-orders/${id}`, { method: "DELETE" })
+    if (!res.ok) {
+      toast.error("Failed to delete purchase order")
+      return
+    }
     setPOs(prev => prev.filter(p => p.id !== id))
-    await fetch(`/api/purchase-orders/${id}`, { method: "DELETE" })
+    toast.success("Purchase order deleted")
   }
 
   const totalCommitted = pos.filter(p => p.status !== "CANCELLED").reduce((s, p) => s + Number(p.amount), 0)
@@ -415,6 +432,14 @@ export function PurchaseOrderClient({
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={!!pendingDeleteId}
+        onOpenChange={(open) => !open && setPendingDeleteId(null)}
+        title="Delete purchase order?"
+        description="This will permanently remove the purchase order from this project."
+        onConfirm={confirmDeletePO}
+      />
     </div>
   )
 }

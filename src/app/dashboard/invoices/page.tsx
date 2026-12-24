@@ -8,6 +8,9 @@ export default async function InvoicesPage() {
   if (!user) redirect("/auth/login")
 
   const { data: userData } = await supabase.from("users").select("role").eq("supabase_id", user.id).single()
+  if (!["DIRECTOR", "PM"].includes(userData?.role ?? "")) {
+    redirect("/dashboard")
+  }
 
   const { data: invoices } = await supabase
     .from("invoices")

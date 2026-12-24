@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
 import { getSavedViews, createSavedView } from "@/lib/operations_store"
+import { requireAuth } from "@/lib/auth"
 
 export async function GET(request: Request) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
     const context = searchParams.get("context") || undefined
@@ -14,6 +17,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     if (!body.name || !body.context) {
@@ -21,7 +26,7 @@ export async function POST(request: Request) {
     }
 
     const created = createSavedView({
-      user_id: body.user_id || "user-default",
+      user_id: auth.ctx.appUserId,
       context: body.context,
       name: body.name,
       filters: body.filters || {},

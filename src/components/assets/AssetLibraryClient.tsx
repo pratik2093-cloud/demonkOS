@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import { ExternalLink, FolderOpen, Trash2, Plus, Code2, Play, FileText, Triangle, Cloud, Link as LinkIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -41,11 +43,15 @@ const getAssetIcon = (type: string) => {
 export function AssetLibraryClient({ projectId, initialAssets, role }: AssetLibraryClientProps) {
   const router = useRouter()
   const [assets, setAssets] = useState<Asset[]>(initialAssets)
-  // Sync state when server re-fetches after router.refresh()
-  useEffect(() => { setAssets(initialAssets) }, [initialAssets])
+  const [prevInitialAssets, setPrevInitialAssets] = useState(initialAssets)
+  if (prevInitialAssets !== initialAssets) {
+    setPrevInitialAssets(initialAssets)
+    setAssets(initialAssets)
+  }
   const [activeCategory, setActiveCategory] = useState("ALL")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
   // Form State
   const [name, setName] = useState("")
@@ -84,17 +90,25 @@ export function AssetLibraryClient({ projectId, initialAssets, role }: AssetLibr
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this asset?")) return
+  const handleDelete = (id: string) => {
+    setPendingDeleteId(id)
+  }
 
+  const confirmDeleteAsset = async () => {
+    if (!pendingDeleteId) return
+    const id = pendingDeleteId
     try {
       const res = await fetch(`/api/assets/${id}`, { method: "DELETE" })
       if (res.ok) {
-        setAssets(assets.filter(a => a.id !== id))
+        setAssets(prev => prev.filter(a => a.id !== id))
+        toast.success("Asset deleted")
         router.refresh()
+      } else {
+        toast.error("Failed to delete asset")
       }
     } catch (error) {
       console.error("Failed to delete asset", error)
+      toast.error("Failed to delete asset")
     }
   }
 
@@ -232,7 +246,7 @@ export function AssetLibraryClient({ projectId, initialAssets, role }: AssetLibr
                 <a 
                   href={asset.url || '#'} 
                   target="_blank" 
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 transition-colors shrink-0"
                 >
                   Open <ExternalLink className="w-3 h-3" />
@@ -242,6 +256,14 @@ export function AssetLibraryClient({ projectId, initialAssets, role }: AssetLibr
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!pendingDeleteId}
+        onOpenChange={(open) => !open && setPendingDeleteId(null)}
+        title="Delete asset?"
+        description="This removes the asset link from the project library."
+        onConfirm={confirmDeleteAsset}
+      />
     </div>
   )
 }

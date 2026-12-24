@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, requireRole, isUuid } from "@/lib/auth"
 
 export async function GET(
   _req: NextRequest,
   props: { params: Promise<{ projectId: string }> }
 ) {
-  const params = await props.params
-  const { projectId } = params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
+  const { projectId } = await props.params
+  if (!isUuid(projectId)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
 
   const [
     { data: project, error: pErr },
@@ -21,8 +21,8 @@ export async function GET(
     supabase.from("timelogs").select("hours_logged, log_date, created_at").eq("project_id", projectId),
   ])
 
-  if (pErr) return NextResponse.json({ error: pErr.message }, { status: 500 })
-  if (mErr) return NextResponse.json({ error: mErr.message }, { status: 500 })
+  if (pErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  if (mErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   // Calculate actual hours used per month from timelogs
   const loggedByMonth: Record<string, number> = {}
@@ -49,11 +49,11 @@ export async function POST(
   req: NextRequest,
   props: { params: Promise<{ projectId: string }> }
 ) {
-  const params = await props.params
-  const { projectId } = params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
+  const { projectId } = await props.params
+  if (!isUuid(projectId)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
 
   const body = await req.json()
   const { month, hoursAllocated, rolloverHours, invoiced, notes, projectType } = body
@@ -94,7 +94,7 @@ export async function POST(
       .select()
       .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     return NextResponse.json(data)
   } else {
     const { data, error } = await supabase
@@ -114,7 +114,7 @@ export async function POST(
       .select()
       .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     return NextResponse.json(data, { status: 201 })
   }
 }

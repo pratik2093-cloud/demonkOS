@@ -1,20 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { requireRole, isUuid } from "@/lib/auth"
 
 type Params = Promise<{ id: string }>
 
 export async function POST(req: NextRequest, { params }: { params: Params }) {
-  const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR"])
+  if (!auth.ok) return auth.response
+  const { supabase, appUserId } = auth.ctx
 
-  // Only DIRECTOR can lock pricing
-  const { data: userData } = await supabase.from("users").select("role, id").eq("supabase_id", user.id).single()
-  if (userData?.role !== "DIRECTOR") {
-    return NextResponse.json({ error: "Only Directors can lock pricing" }, { status: 403 })
-  }
+  const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
+
+  const userData = { id: appUserId }
 
   const body = await req.json().catch(() => ({}))
   const { changeNote } = body
@@ -49,7 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Params }) {
     is_locked: true,
   })
 
-  if (versionErr) return NextResponse.json({ error: versionErr.message }, { status: 500 })
+  if (versionErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   // Lock the project
   const { error: lockErr } = await supabase
@@ -57,7 +55,7 @@ export async function POST(req: NextRequest, { params }: { params: Params }) {
     .update({ pricing_locked: true, updated_at: new Date().toISOString() })
     .eq("id", id)
 
-  if (lockErr) return NextResponse.json({ error: lockErr.message }, { status: 500 })
+  if (lockErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   return NextResponse.json({ success: true, versionNumber })
 }

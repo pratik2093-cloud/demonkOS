@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server"
 import { updateChangeRequest } from "@/lib/operations_store"
+import { requireRole } from "@/lib/auth"
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
   try {
     const { id } = await params
     const body = await request.json()

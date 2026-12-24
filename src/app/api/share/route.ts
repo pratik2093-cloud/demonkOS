@@ -1,52 +1,34 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import crypto from "crypto"
+import { requireRole } from "@/lib/auth"
+import { createShareTokenSchema, validationErrorMessage } from "@/lib/validators"
+import { generateClientCredentials } from "@/lib/client_portal_security"
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const auth = await requireRole(["DIRECTOR", "PM"])
+    if (!auth.ok) return auth.response
+    const { supabase } = auth.ctx
 
-    if (!user) {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-      }
+    const rawBody = await req.json()
+    const parsed = createShareTokenSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json({ error: validationErrorMessage(parsed.error) }, { status: 400 })
     }
+    const { projectId, showFinancials, regenerate } = parsed.data
 
-    const { projectId, showFinancials = false, regenerate = false } = await req.json()
-
-    if (!projectId) {
-      return NextResponse.json({ error: "Project ID is required" }, { status: 400 })
-    }
-
-    // 1. Ensure project exists in 'projects' table to satisfy foreign key constraints
+    // 1. Verify project exists before issuing a share token
     const { data: existingProject } = await supabase
       .from("projects")
-      .select("id, name")
+      .select("id, name, client_id")
       .eq("id", projectId)
       .maybeSingle()
 
     if (!existingProject) {
-      // Check if project exists as a contract or deal
-      const { data: contract } = await supabase
-        .from("contracts")
-        .select("id, project_id, title, client_id")
-        .eq("id", projectId)
-        .maybeSingle()
-
-      // Auto-upsert minimal project row if needed to prevent foreign key violation
-      await supabase.from("projects").upsert({
-        id: projectId,
-        name: contract?.title || "Studio Project",
-        client_id: contract?.client_id || null,
-        service_type: "DIGITAL_DESIGN",
-        status: "DISCOVERY",
-        quoted_price: 0,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
+      return NextResponse.json({ error: "Project not found" }, { status: 404 })
     }
+
+    const credentials = generateClientCredentials(projectId, existingProject.client_id)
 
     // 2. Lookup existing active share token for this project
     const { data: existingToken, error: checkError } = await supabase
@@ -76,6 +58,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         token: existingToken.token,
         url: `/share/${existingToken.token}`,
+        credentials,
       })
     }
 
@@ -103,12 +86,12 @@ export async function POST(req: Request) {
 
     if (insertError) {
       console.error("Error creating token:", insertError)
-      return NextResponse.json({ error: insertError.message || "Database error" }, { status: 500 })
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     }
 
-    return NextResponse.json({ token, url: `/share/${token}` })
-  } catch (err: any) {
+    return NextResponse.json({ token, url: `/share/${token}`, credentials })
+  } catch (err) {
     console.error("Error in share link generation:", err)
-    return NextResponse.json({ error: err?.message || "Internal server error" }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

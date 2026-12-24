@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { calculateFullProject } from "@/lib/pricing"
+import { isUuid } from "@/lib/auth"
 
 type Params = Promise<{ id: string }>
 
 export async function GET(_req: NextRequest, { params }: { params: Params }) {
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -22,9 +24,13 @@ export async function GET(_req: NextRequest, { params }: { params: Params }) {
 
 export async function PATCH(req: NextRequest, { params }: { params: Params }) {
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
+  const { data: userData } = await supabase.from("users").select("role").eq("supabase_id", user.id).maybeSingle()
+  const role = userData?.role ?? "DESIGNER"
 
   const body = await req.json()
   const { name, clientId, serviceType, profitMarginPct, commissionPct, negotiationBufferPct, useCustomPricing, stages, status } = body
@@ -32,8 +38,27 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
   // ─── Fast path: status-only update (from Kanban drag-drop) ───
   if (status !== undefined && !name && !stages) {
     const { error } = await supabase.from("projects").update({ status, updated_at: new Date().toISOString() }).eq("id", id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     return NextResponse.json({ success: true })
+  }
+
+  // Full project / pricing edits require DIRECTOR or PM
+  if (!["DIRECTOR", "PM"].includes(role)) {
+    return NextResponse.json({ error: "Forbidden: Only Directors and PMs can edit project scope or pricing" }, { status: 403 })
+  }
+
+  // Respect pricing_locked flag
+  const { data: existingProject } = await supabase
+    .from("projects")
+    .select("pricing_locked")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (!existingProject) {
+    return NextResponse.json({ error: "Project not found" }, { status: 404 })
+  }
+  if (existingProject.pricing_locked && role !== "DIRECTOR") {
+    return NextResponse.json({ error: "Project pricing is locked" }, { status: 409 })
   }
 
   const result = calculateFullProject(stages ?? [], profitMarginPct, commissionPct, negotiationBufferPct)
@@ -61,7 +86,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
     })
     .eq("id", id)
 
-  if (projErr) return NextResponse.json({ error: projErr.message }, { status: 500 })
+  if (projErr) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 
   // Replace stages
   if (stages) {
@@ -92,6 +117,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
 
 export async function DELETE(_req: NextRequest, { params }: { params: Params }) {
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -102,6 +128,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Params }) 
   }
 
   const { error } = await supabase.from("projects").delete().eq("id", id)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json({ success: true })
 }

@@ -1,15 +1,39 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import crypto from "crypto"
 import { getMemoryDeal, saveMemoryDeal, deleteMemoryDeal, DealRecord } from "@/lib/deals_store"
+import { requireRole } from "@/lib/auth"
+
+const ALLOWED_DEAL_FIELDS = [
+  "title",
+  "client_id",
+  "client_name",
+  "contact_person",
+  "email",
+  "phone",
+  "deal_stage",
+  "service_type",
+  "target_value",
+  "currency",
+  "icp_score",
+  "lead_status",
+  "template_id",
+  "brief_id",
+  "brief_data",
+  "scope_stages",
+  "sow_markdown",
+  "sop_markdown",
+  "vault_documents",
+  "project_id",
+] as const
 
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   try {
     const { data: contract, error } = await supabase
@@ -42,7 +66,7 @@ export async function GET(
         template_id: "tpl-web-master",
         contract_id: contract.id,
         contract_number: contract.contract_number,
-        signing_token: contract.signing_token || `token-${contract.id}`,
+        signing_token: contract.signing_token || undefined,
         sow_markdown: contract.scope_markdown,
         sop_markdown: contract.terms_and_conditions,
         vault_documents: [],
@@ -66,19 +90,23 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const updates = await req.json()
+  const rawUpdates = await req.json()
+  const safeUpdates: Record<string, any> = {}
+  for (const key of ALLOWED_DEAL_FIELDS) {
+    if (rawUpdates[key] !== undefined) safeUpdates[key] = rawUpdates[key]
+  }
+
   const existing = getMemoryDeal(id)
-
   const merged: DealRecord = {
     ...(existing || {
       id,
-      title: updates.title || "Creative Deal",
-      client_id: updates.client_id || null,
+      title: safeUpdates.title || "Creative Deal",
+      client_id: safeUpdates.client_id || null,
       deal_stage: "INTAKE",
       service_type: "WEBSITE_DESIGN",
       target_value: 350000,
@@ -89,8 +117,14 @@ export async function PATCH(
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }),
-    ...updates,
+    ...safeUpdates,
+    id,
     updated_at: new Date().toISOString(),
+  }
+
+  // Ensure signing token is cryptographically random (never derived from deal ID)
+  if (!merged.signing_token) {
+    merged.signing_token = crypto.randomBytes(24).toString("base64url")
   }
 
   // Update Supabase 'contracts' table
@@ -110,7 +144,7 @@ export async function PATCH(
         total_contract_value: Number(merged.target_value) || 0,
         scope_markdown: merged.sow_markdown || (merged.scope_stages ? JSON.stringify(merged.scope_stages) : undefined),
         terms_and_conditions: merged.sop_markdown,
-        signing_token: merged.signing_token || `token-${merged.id}`,
+        signing_token: merged.signing_token,
         project_id: merged.project_id || null,
         updated_at: new Date().toISOString(),
       })
@@ -123,13 +157,13 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   try {
     await supabase.from("contracts").delete().eq("id", id)

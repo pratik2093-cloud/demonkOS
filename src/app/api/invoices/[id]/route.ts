@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { requireRole, isUuid } from "@/lib/auth"
 
 type Params = Promise<{ id: string }>
 
 export async function GET(_req: NextRequest, { params }: { params: Params }) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid invoice ID" }, { status: 400 })
 
   const { data, error } = await supabase
     .from("invoices")
@@ -80,6 +82,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Params }) 
   }
 
   const { error } = await supabase.from("invoices").delete().eq("id", id)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json({ success: true })
 }

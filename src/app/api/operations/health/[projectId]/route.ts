@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import { calculateProjectHealth } from "@/lib/project_intelligence"
+import { requireAuth, isUuid } from "@/lib/auth"
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   try {
     const { projectId } = await params
-    const supabase = await createClient()
+    if (!isUuid(projectId)) {
+      return NextResponse.json({ error: "Invalid project ID" }, { status: 400 })
+    }
 
     const [
       { data: project },

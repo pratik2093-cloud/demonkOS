@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireRole, isUuid } from "@/lib/auth"
+import { createPurchaseOrderSchema, validationErrorMessage } from "@/lib/validators"
 
 export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const { searchParams } = new URL(req.url)
   const projectId = searchParams.get("projectId")
+  if (projectId && !isUuid(projectId)) {
+    return NextResponse.json({ error: "Invalid projectId" }, { status: 400 })
+  }
 
   let query = supabase
     .from("purchase_orders")
@@ -17,21 +21,21 @@ export async function GET(req: NextRequest) {
   if (projectId) query = query.eq("project_id", projectId)
 
   const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data ?? [])
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
-  const body = await req.json()
-  const { projectId, vendorName, vendorEmail, vendorPhone, description, category, amount, currency, deliveryDate, items } = body
-
-  if (!projectId || !vendorName?.trim() || !amount) {
-    return NextResponse.json({ error: "projectId, vendorName and amount required" }, { status: 400 })
+  const rawBody = await req.json()
+  const parsed = createPurchaseOrderSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json({ error: validationErrorMessage(parsed.error) }, { status: 400 })
   }
+  const { projectId, vendorName, vendorEmail, vendorPhone, description, category, amount, currency, deliveryDate, items } = parsed.data
 
   // Auto-generate PO number: PO-YYYYMM-NNNN
   const { count } = await supabase.from("purchase_orders").select("*", { count: "exact", head: true })
@@ -45,22 +49,22 @@ export async function POST(req: NextRequest) {
       id: crypto.randomUUID(),
       project_id: projectId,
       po_number: poNumber,
-      vendor_name: vendorName.trim(),
+      vendor_name: vendorName,
       vendor_email: vendorEmail || null,
       vendor_phone: vendorPhone || null,
-      description: description || "",
-      category: category || "PROTOTYPE", // PROTOTYPE | 3D_PRINT | CNC_FABRICATION | CMF_MATERIAL | PRINT_PROOF | TOOLING | OTHER
-      amount: Number(amount),
-      currency: currency || "INR",
+      description,
+      category, // PROTOTYPE | 3D_PRINT | CNC_FABRICATION | CMF_MATERIAL | PRINT_PROOF | TOOLING | OTHER
+      amount,
+      currency,
       status: "ISSUED", // DRAFT | ISSUED | IN_PRODUCTION | DELIVERED | PAID | CANCELLED
       delivery_date: deliveryDate || null,
-      items_json: items || [],
+      items_json: items,
       created_at: now.toISOString(),
       updated_at: now.toISOString(),
     })
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
 }

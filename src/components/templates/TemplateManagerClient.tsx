@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useMemo } from "react"
+import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -82,7 +83,7 @@ export function TemplateManagerClient({ projects, clients, role }: Props) {
 
   const spawnFromBlueprint = async (tpl: MasterProjectTemplate) => {
     if (!spawnName.trim()) {
-      alert("Please enter a Project Name to spawn")
+      toast.error("Please enter a Project Name to spawn")
       return
     }
     setSpawning(true)

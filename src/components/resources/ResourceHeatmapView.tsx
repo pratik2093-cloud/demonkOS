@@ -42,11 +42,13 @@ export function ResourceHeatmapView({ members = [], projects = [], tasks = [] }:
     return getTeamResources()
   })
 
-  useEffect(() => {
+  const [prevMembers, setPrevMembers] = useState(members)
+  if (prevMembers !== members) {
+    setPrevMembers(members)
     if (members && members.length > 0) {
       setResources(reconcileTeamMembers(members))
     }
-  }, [members])
+  }
 
   const [selectedMember, setSelectedMember] = useState<TeamMemberResource | null>(null)
   const [selectedWeekIndex, setSelectedWeekIndex] = useState<number | null>(null)

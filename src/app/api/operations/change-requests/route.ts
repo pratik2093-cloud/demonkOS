@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
 import { getChangeRequests, createChangeRequest } from "@/lib/operations_store"
+import { requireAuth, requireRole } from "@/lib/auth"
 
 export async function GET(request: Request) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
     const projectId = searchParams.get("projectId") || undefined
@@ -14,6 +17,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     if (!body.project_id || !body.title) {

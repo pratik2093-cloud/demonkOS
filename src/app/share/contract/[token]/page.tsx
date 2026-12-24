@@ -1,7 +1,8 @@
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { ShieldCheck, CheckCircle2, FileText, Lock } from "lucide-react"
 import { ContractSignerAction } from "@/components/contracts/ContractSignerAction"
-import { getMemoryDeals, getMemoryDeal } from "@/lib/deals_store"
+import { getMemoryDeals } from "@/lib/deals_store"
+import { isSafeToken } from "@/lib/auth"
 
 export const revalidate = 0
 
@@ -11,7 +12,15 @@ export default async function PublicContractSigningPage({
   params: Promise<{ token: string }>
 }) {
   const { token } = await params
-  const supabase = await createClient()
+  if (!isSafeToken(token)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 p-4">
+        <p className="text-sm text-slate-300">Invalid contract signing link.</p>
+      </div>
+    )
+  }
+
+  const supabase = await createAdminClient()
 
   let contractData: any = null
 
@@ -28,15 +37,24 @@ export default async function PublicContractSigningPage({
     }
   } catch (_) {}
 
-  // 2. If not found in contracts, try fetching from Supabase 'deals' table
+  // 2. If not found in contracts, try fetching from Supabase 'deals' table without .or() interpolation
   if (!contractData) {
     try {
       const cleanDealId = token.replace("token-demo-", "")
-      const { data: dbDeal } = await supabase
+      let { data: dbDeal } = await supabase
         .from("deals")
         .select("*, clients(name, email, contact_person)")
-        .or(`signing_token.eq.${token},id.eq.${cleanDealId}`)
+        .eq("signing_token", token)
         .maybeSingle()
+
+      if (!dbDeal && cleanDealId) {
+        const res = await supabase
+          .from("deals")
+          .select("*, clients(name, email, contact_person)")
+          .eq("id", cleanDealId)
+          .maybeSingle()
+        dbDeal = res.data
+      }
 
       if (dbDeal) {
         contractData = {
@@ -168,7 +186,7 @@ export default async function PublicContractSigningPage({
               <div>
                 <p className="text-sm font-bold text-emerald-900">Agreement Digitally Executed &amp; Locked</p>
                 <p className="text-xs text-emerald-700">
-                  Signed on {new Date(contractData.signed_at || Date.now()).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' })}
+                  Signed on {contractData.signed_at ? new Date(contractData.signed_at).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' }) : 'Recorded'}
                 </p>
               </div>
             </div>
@@ -176,6 +194,7 @@ export default async function PublicContractSigningPage({
             <ContractSignerAction
               contractId={contractData.id}
               contractNumber={contractData.contract_number}
+              signingToken={contractData.signing_token || token}
             />
           )}
         </div>

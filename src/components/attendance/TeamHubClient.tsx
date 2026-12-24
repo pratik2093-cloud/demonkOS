@@ -93,10 +93,21 @@ export function TeamHubClient({
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(initialAttendance)
   const [leaves, setLeaves] = useState<LeaveRequest[]>(initialLeaves)
 
-  // Sync props on router refresh
-  useEffect(() => { setMembers(initialMembers) }, [initialMembers])
-  useEffect(() => { setAttendance(initialAttendance) }, [initialAttendance])
-  useEffect(() => { setLeaves(initialLeaves) }, [initialLeaves])
+  const [prevInitMembers, setPrevInitMembers] = useState(initialMembers)
+  if (prevInitMembers !== initialMembers) {
+    setPrevInitMembers(initialMembers)
+    setMembers(initialMembers)
+  }
+  const [prevInitAttendance, setPrevInitAttendance] = useState(initialAttendance)
+  if (prevInitAttendance !== initialAttendance) {
+    setPrevInitAttendance(initialAttendance)
+    setAttendance(initialAttendance)
+  }
+  const [prevInitLeaves, setPrevInitLeaves] = useState(initialLeaves)
+  if (prevInitLeaves !== initialLeaves) {
+    setPrevInitLeaves(initialLeaves)
+    setLeaves(initialLeaves)
+  }
 
   // Leave form
   const [showLeaveForm, setShowLeaveForm] = useState(false)
@@ -139,12 +150,14 @@ export function TeamHubClient({
   const [copiedReset, setCopiedReset] = useState(false)
 
   const generateRandomPassword = () => {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*"
+    const values = new Uint32Array(16)
+    window.crypto.getRandomValues(values)
     let p = ""
-    for (let i = 0; i < 4; i++) {
-      p += chars.charAt(Math.floor(Math.random() * chars.length))
+    for (let i = 0; i < values.length; i++) {
+      p += chars.charAt(values[i] % chars.length)
     }
-    return `Demonk@${p}!`
+    return p
   }
 
   const handleApplyLeave = async (e: React.FormEvent) => {
@@ -1076,11 +1089,11 @@ export function TeamHubClient({
                     value={resetCustomPassword}
                     onChange={e => setResetCustomPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={12}
                     className="h-9 text-xs font-mono"
                   />
                   <p className="text-[10px] text-muted-foreground">
-                    Password will be immediately updated in Supabase Auth.
+                    Minimum 12 characters. Password will be immediately updated in Supabase Auth.
                   </p>
                 </div>
 

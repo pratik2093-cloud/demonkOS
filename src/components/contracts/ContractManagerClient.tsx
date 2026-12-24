@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import { formatINR } from "@/lib/pricing"
 import {
   FileSignature,
@@ -71,8 +73,13 @@ export function ContractManagerClient({
   const [signerName, setSignerName] = useState("")
   const [signerEmail, setSignerEmail] = useState("")
   const [isSigning, setIsSigning] = useState(false)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
-  useEffect(() => { setContracts(initialContracts) }, [initialContracts])
+  const [prevInitialContracts, setPrevInitialContracts] = useState(initialContracts)
+  if (prevInitialContracts !== initialContracts) {
+    setPrevInitialContracts(initialContracts)
+    setContracts(initialContracts)
+  }
 
   const copySigningLink = (token: string) => {
     const url = `${window.location.origin}/share/contract/${token}`
@@ -113,10 +120,20 @@ export function ContractManagerClient({
     }
   }
 
-  const deleteContract = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this contract?")) return
+  const deleteContract = (id: string) => {
+    setPendingDeleteId(id)
+  }
+
+  const confirmDeleteContract = async () => {
+    if (!pendingDeleteId) return
+    const id = pendingDeleteId
+    const res = await fetch(`/api/contracts/${id}`, { method: "DELETE" })
+    if (!res.ok) {
+      toast.error("Failed to delete contract")
+      return
+    }
     setContracts(prev => prev.filter(c => c.id !== id))
-    await fetch(`/api/contracts/${id}`, { method: "DELETE" })
+    toast.success("Contract deleted")
   }
 
   const signedCount = contracts.filter(c => c.status === "SIGNED").length
@@ -392,6 +409,14 @@ export function ContractManagerClient({
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={!!pendingDeleteId}
+        onOpenChange={(open) => !open && setPendingDeleteId(null)}
+        title="Delete contract?"
+        description="This will permanently delete the contract document and its signing link."
+        onConfirm={confirmDeleteContract}
+      />
     </div>
   )
 }

@@ -5,10 +5,10 @@
  * Usage: node scripts/migrate.mjs
  */
 
-const SUPABASE_URL = "https://zrinrtobzklsqjcuyjms.supabase.co"
-const SERVICE_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpyaW5ydG9iemtsc3FqY3V5am1zIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MzI1MjA4NywiZXhwIjoyMDk4ODI4MDg3fQ.vEBKH17LHehWNmu3ipjepCM7a05xhpXaH1uQJbIu0iY"
-const PROJECT_REF  = "zrinrtobzklsqjcuyjms"
-
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
+const PROJECT_REF  = process.env.SUPABASE_PROJECT_REF
+const SERVICE_KEY  = process.env.SUPABASE_SERVICE_ROLE_KEY
+if (!SUPABASE_URL || !SERVICE_KEY || !PROJECT_REF) { console.error("Missing NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or SUPABASE_PROJECT_REF"); process.exit(1) }
 // Try Supabase Management API for running SQL
 async function runSQL(sql) {
   // Method 1: Management API /query
@@ -45,11 +45,7 @@ const MIGRATIONS = [
     updated_at TIMESTAMPTZ DEFAULT NOW()
   )` },
   { desc: "subtasks RLS", sql: `ALTER TABLE subtasks ENABLE ROW LEVEL SECURITY` },
-  { desc: "subtasks policy", sql: `DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='subtasks' AND policyname='subtasks_all') THEN
-      CREATE POLICY subtasks_all ON subtasks FOR ALL TO authenticated USING (true) WITH CHECK (true);
-    END IF;
-  END $$` },
+  { desc: "subtasks policy", sql: `SELECT 'Apply prisma/migrations/20261222_security_hardening_rls.sql for RLS policies'` },
   { desc: "CREATE microtasks", sql: `CREATE TABLE IF NOT EXISTS microtasks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     subtask_id UUID NOT NULL REFERENCES subtasks(id) ON DELETE CASCADE,
@@ -62,11 +58,7 @@ const MIGRATIONS = [
     updated_at TIMESTAMPTZ DEFAULT NOW()
   )` },
   { desc: "microtasks RLS", sql: `ALTER TABLE microtasks ENABLE ROW LEVEL SECURITY` },
-  { desc: "microtasks policy", sql: `DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename='microtasks' AND policyname='microtasks_all') THEN
-      CREATE POLICY microtasks_all ON microtasks FOR ALL TO authenticated USING (true) WITH CHECK (true);
-    END IF;
-  END $$` },
+  { desc: "microtasks policy", sql: `SELECT 'Apply prisma/migrations/20261222_security_hardening_rls.sql for RLS policies'` },
   { desc: "timelogs.sub_task_id", sql: `ALTER TABLE timelogs ADD COLUMN IF NOT EXISTS sub_task_id UUID REFERENCES subtasks(id) ON DELETE SET NULL` },
   { desc: "idx_subtasks_task",    sql: `CREATE INDEX IF NOT EXISTS idx_subtasks_task_id ON subtasks(task_id)` },
   { desc: "idx_subtasks_proj",    sql: `CREATE INDEX IF NOT EXISTS idx_subtasks_project_id ON subtasks(project_id)` },

@@ -2,28 +2,29 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { MASTER_TEMPLATES } from '@/lib/templates'
 import { calculateStage } from '@/lib/pricing'
+import { requireAuth, requireRole, isUuid } from '@/lib/auth'
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient()
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
-  if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id: projectId } = await params
+  if (!isUuid(projectId)) {
+    return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 })
   }
-
-  const resolvedParams = await params
 
   const { data, error } = await supabase
     .from('project_stages')
     .select('*')
-    .eq('project_id', resolvedParams.id)
+    .eq('project_id', projectId)
     .order('sort_order')
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to load stages' }, { status: 500 })
   }
 
   return NextResponse.json(data)
@@ -33,13 +34,28 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient()
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
-  if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const auth = await requireRole(['DIRECTOR', 'PM'])
+  if (!auth.ok) return auth.response
+  const { supabase, role } = auth.ctx
 
   const { id: projectId } = await params
+  if (!isUuid(projectId)) {
+    return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 })
+  }
+
+  const { data: project } = await supabase
+    .from('projects')
+    .select('pricing_locked')
+    .eq('id', projectId)
+    .maybeSingle()
+
+  if (!project) {
+    return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+  }
+  if (project.pricing_locked && role !== 'DIRECTOR') {
+    return NextResponse.json({ error: 'Project pricing is locked' }, { status: 409 })
+  }
+
   const body = await request.json().catch(() => ({}))
   const templateId = body.templateId || "tpl-web-master"
 
@@ -139,14 +155,14 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient()
-
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
-  if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const auth = await requireRole(['DIRECTOR', 'PM'])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const { id: projectId } = await params
+  if (!isUuid(projectId)) {
+    return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 })
+  }
 
   try {
     const body = await request.json()
@@ -192,7 +208,7 @@ export async function PATCH(
       .single()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     }
 
     return NextResponse.json(data)

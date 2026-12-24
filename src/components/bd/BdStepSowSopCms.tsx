@@ -242,7 +242,7 @@ Up to three (3) iterative feedback rounds are included per milestone. Additional
                             <a
                               href={doc.url}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="p-1 rounded-lg hover:bg-slate-800 text-muted-foreground hover:text-foreground"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />

@@ -1,52 +1,79 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
-import { createClient as createAdminClient } from "@supabase/supabase-js"
+import crypto from "crypto"
+import { createClient as createAdminClient, type SupabaseClient } from "@supabase/supabase-js"
+import { requireRole, isUuid } from "@/lib/auth"
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate_limit"
 
 function generateSecurePassword(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*"
   let randomPart = ""
-  for (let i = 0; i < 4; i++) {
-    randomPart += chars.charAt(Math.floor(Math.random() * chars.length))
+  for (let i = 0; i < 16; i++) {
+    randomPart += chars.charAt(crypto.randomInt(0, chars.length))
   }
-  return `Demonk@${randomPart}!`
+  return randomPart
+}
+
+async function findAuthUser(adminSupabase: SupabaseClient<any, any, any>, supabaseId: string | null, email: string) {
+  let page = 1
+  const perPage = 200
+  while (true) {
+    const { data, error } = await adminSupabase.auth.admin.listUsers({ page, perPage })
+    if (error || !data?.users?.length) return null
+    const match = data.users.find(
+      u => (supabaseId && u.id === supabaseId) || u.email?.toLowerCase() === email.toLowerCase()
+    )
+    if (match) return match
+    if (data.users.length < perPage) return null
+    page++
+  }
 }
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireRole(["DIRECTOR"])
+  if (!auth.ok) return auth.response
+  const { user } = auth.ctx
+
+  const rl = checkRateLimit(`reset-pw:${user.id}`, 10, 15 * 60 * 1000)
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec)
+
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  // Role check: Only DIRECTOR can reset team member passwords
-  const { data: currentUser } = await supabase
-    .from("users")
-    .select("role")
-    .or(`supabase_id.eq.${user.id},id.eq.${user.id}`)
-    .maybeSingle()
-
-  if (currentUser?.role !== "DIRECTOR") {
-    return NextResponse.json({ error: "Forbidden: Only Studio Directors can reset member passwords" }, { status: 403 })
+  if (!id || !isUuid(id)) {
+    return NextResponse.json({ error: "Invalid team member ID" }, { status: 400 })
   }
 
   const body = await req.json().catch(() => ({}))
-  const customPassword = body.password?.trim()
-  const newPassword = (customPassword && customPassword.length >= 6) ? customPassword : generateSecurePassword()
+  const customPassword = typeof body.password === "string" ? body.password.trim() : ""
+  const newPassword = customPassword.length >= 12 ? customPassword : generateSecurePassword()
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://zrinrtobzklsqjcuyjms.supabase.co"
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ""
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!supabaseUrl || !serviceKey) {
+    return NextResponse.json({ error: "Server auth provisioning is not configured" }, { status: 500 })
+  }
+
   const adminSupabase = createAdminClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
 
-  // Find user in public.users
-  const { data: targetUser, error: findErr } = await adminSupabase
+  // Find user in public.users without .or() string interpolation
+  let { data: targetUser, error: findErr } = await adminSupabase
     .from("users")
     .select("id, name, email, role, supabase_id")
-    .or(`id.eq.${id},supabase_id.eq.${id}`)
+    .eq("id", id)
     .maybeSingle()
+
+  if (!targetUser && !findErr) {
+    const res = await adminSupabase
+      .from("users")
+      .select("id, name, email, role, supabase_id")
+      .eq("supabase_id", id)
+      .maybeSingle()
+    targetUser = res.data
+    findErr = res.error
+  }
 
   if (findErr || !targetUser) {
     return NextResponse.json({ error: "Team member not found" }, { status: 404 })
@@ -55,10 +82,7 @@ export async function POST(
   // Update password in auth.users
   let authUserId = targetUser.supabase_id
   try {
-    const { data: userList } = await adminSupabase.auth.admin.listUsers()
-    const existingAuthUser = userList?.users?.find(
-      u => u.id === targetUser.supabase_id || u.email?.toLowerCase() === targetUser.email.toLowerCase()
-    )
+    const existingAuthUser = await findAuthUser(adminSupabase, targetUser.supabase_id, targetUser.email)
 
     if (existingAuthUser) {
       authUserId = existingAuthUser.id

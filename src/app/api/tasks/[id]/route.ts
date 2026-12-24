@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { isUuid } from "@/lib/auth"
 
 type Params = Promise<{ id: string }>
 
 export async function GET(_req: NextRequest, { params }: { params: Params }) {
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid task ID" }, { status: 400 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -63,6 +65,7 @@ export async function GET(_req: NextRequest, { params }: { params: Params }) {
 
 export async function PATCH(req: NextRequest, { params }: { params: Params }) {
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid task ID" }, { status: 400 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -88,12 +91,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Params }) {
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json({ success: true, task: data })
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Params }) {
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: "Invalid task ID" }, { status: 400 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -111,7 +115,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Params }) 
     await supabase.from("subtasks").delete().in("id", subIds)
   }
   await supabase.from("timelogs").delete().eq("task_id", id)
-  await supabase.from("audit_logs").delete().eq("resource_id", id)
   await supabase.from("tasks").delete().eq("id", id)
 
   return NextResponse.json({ success: true })

@@ -37,7 +37,8 @@ export function AttendanceWidget({ currentUserId }: { currentUserId: string }) {
   }
 
   useEffect(() => {
-    loadTodayAttendance()
+    const timer = setTimeout(() => { void loadTodayAttendance() }, 0)
+    return () => clearTimeout(timer)
   }, [currentUserId])
 
   // Timer for elapsed working hours
@@ -84,7 +85,7 @@ export function AttendanceWidget({ currentUserId }: { currentUserId: string }) {
       <CardHeader className="pb-2 flex flex-row items-center justify-between">
         <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <Calendar className="h-3.5 w-3.5 text-primary" />
-          Today's Attendance
+          Today&apos;s Attendance
         </CardTitle>
         <Badge
           variant={isCheckedOut ? "secondary" : isCheckedIn ? "success" : "orange"}

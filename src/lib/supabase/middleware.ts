@@ -37,16 +37,16 @@ export async function updateSession(request: NextRequest) {
   ]
   const isPublicPath = publicPaths.some((p) => pathname.startsWith(p))
 
-  // Read session from cookie (fast, non-blocking)
-  const { data: { session } } = await supabase.auth.getSession()
+  // Re-validate session JWT with Supabase Auth server
+  const { data: { user } } = await supabase.auth.getUser()
 
-  if (!session && !isPublicPath) {
+  if (!user && !isPublicPath) {
     const url = request.nextUrl.clone()
     url.pathname = '/auth/login'
     return NextResponse.redirect(url)
   }
 
-  if (session && pathname === '/auth/login') {
+  if (user && pathname === '/auth/login') {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)

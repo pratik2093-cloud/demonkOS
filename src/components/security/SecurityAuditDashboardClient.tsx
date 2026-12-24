@@ -58,7 +58,11 @@ export function SecurityAuditDashboardClient({
   const [statusFilter, setStatusFilter] = useState("ALL")
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null)
 
-  useEffect(() => { setLogs(initialLogs) }, [initialLogs])
+  const [prevInitialLogs, setPrevInitialLogs] = useState(initialLogs)
+  if (prevInitialLogs !== initialLogs) {
+    setPrevInitialLogs(initialLogs)
+    setLogs(initialLogs)
+  }
 
   const fetchLogs = async () => {
     setLoading(true)

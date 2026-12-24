@@ -1,19 +1,16 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, isSafeHttpUrl, isUuid } from "@/lib/auth"
 
 export async function GET(request: Request) {
-  const supabase = await createClient()
-  const { data: { session } } = await supabase.auth.getSession()
-
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const { searchParams } = new URL(request.url)
   const projectId = searchParams.get("projectId")
 
-  if (!projectId) {
-    return NextResponse.json({ error: "Missing projectId" }, { status: 400 })
+  if (!projectId || !isUuid(projectId)) {
+    return NextResponse.json({ error: "Valid projectId is required" }, { status: 400 })
   }
 
   const { data, error } = await supabase
@@ -23,19 +20,16 @@ export async function GET(request: Request) {
     .order("created_at", { ascending: false })
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: "Failed to fetch assets" }, { status: 500 })
   }
 
   return NextResponse.json({ assets: data })
 }
 
 export async function POST(request: Request) {
-  const supabase = await createClient()
-  const { data: { session } } = await supabase.auth.getSession()
-
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   try {
     const json = await request.json()
@@ -44,16 +38,22 @@ export async function POST(request: Request) {
     if (!projectId || !name || !assetType || !url || !category) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
     }
+    if (!isUuid(projectId)) {
+      return NextResponse.json({ error: "Invalid projectId" }, { status: 400 })
+    }
+    if (!isSafeHttpUrl(url)) {
+      return NextResponse.json({ error: "Asset URL must use http:// or https://" }, { status: 400 })
+    }
 
     const { data, error } = await supabase
       .from("assets")
       .insert({
         id: crypto.randomUUID(),
         project_id: projectId,
-        name,
-        asset_type: assetType,
-        url,
-        category,
+        name: String(name).trim().slice(0, 200),
+        asset_type: String(assetType).trim().slice(0, 60),
+        url: String(url).trim(),
+        category: String(category).trim().slice(0, 60),
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       })
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       .single()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: "Failed to create asset" }, { status: 500 })
     }
 
     return NextResponse.json({ asset: data })

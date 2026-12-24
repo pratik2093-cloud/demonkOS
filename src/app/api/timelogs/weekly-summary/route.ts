@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth } from "@/lib/auth"
 
 // GET /api/timelogs/weekly-summary?userId=&week=2026-07-14
 export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase, user, appUserId, role } = auth.ctx
 
   const { searchParams } = new URL(req.url)
   const targetUserId = searchParams.get("userId")
@@ -13,6 +13,11 @@ export async function GET(req: NextRequest) {
 
   if (!targetUserId || !week) {
     return NextResponse.json({ error: "userId and week required" }, { status: 400 })
+  }
+
+  const isSelf = targetUserId === appUserId || targetUserId === user.id
+  if (!isSelf && !["DIRECTOR", "PM"].includes(role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   }
 
   // week is a Monday — compute Sunday

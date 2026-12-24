@@ -19,7 +19,6 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { generateClientCredentials } from "@/lib/client_portal_security"
 import { cn } from "@/lib/utils"
 
 interface ShareLinkClientProps {
@@ -33,7 +32,7 @@ interface ShareLinkClientProps {
 export function ShareLinkClient({
   projectId,
   quotedPrice: _quotedPrice,
-  clientId,
+  clientId: _clientId,
   clientName,
   projectName = "Studio Project",
 }: ShareLinkClientProps) {
@@ -41,28 +40,30 @@ export function ShareLinkClient({
   const [showFinancials, setShowFinancials] = useState(false)
   const [shareUrl, setShareUrl] = useState<string | null>(null)
   const [shareToken, setShareToken] = useState<string | null>(null)
+  const [credentials, setCredentials] = useState<{ clientId: string; accessCode: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [copiedLink, setCopiedLink] = useState(false)
   const [copiedFullInvite, setCopiedFullInvite] = useState(false)
-
-  const credentials = generateClientCredentials(projectId, clientId)
 
   const generateLink = async (regenerate = false) => {
     try {
       setLoading(true)
+      setError(null)
       const res = await fetch("/api/share", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectId, showFinancials, regenerate }),
       })
-      const data = await res.json()
-      if (data.url) {
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.url) {
         setShareUrl(window.location.origin + data.url)
         setShareToken(data.token)
+        if (data.credentials) setCredentials(data.credentials)
       } else {
-        console.error(data.error)
+        setError(data.error || "Unable to load client portal link")
       }
-    } catch (err) {
-      console.error(err)
+    } catch {
+      setError("Network error while loading client portal link")
     } finally {
       setLoading(false)
     }
@@ -70,7 +71,8 @@ export function ShareLinkClient({
 
   // Auto load active token on mount
   useEffect(() => {
-    generateLink(false)
+    const timer = setTimeout(() => { void generateLink(false) }, 0)
+    return () => clearTimeout(timer)
   }, [projectId])
 
   const copyLinkOnly = async () => {
@@ -81,7 +83,7 @@ export function ShareLinkClient({
   }
 
   const copyFullInviteMessage = async () => {
-    if (!shareUrl) return
+    if (!shareUrl || !credentials) return
     const inviteMessage = `🚀 deMONK Studio — Secure Client Project Portal
 Project: ${projectName}
 Client: ${clientName || "Client Partner"}
@@ -119,6 +121,12 @@ You can track milestone progress, inspect live task updates, access project deli
       </CardHeader>
 
       <CardContent className="p-5 space-y-4">
+        {error && (
+          <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+            {error}
+          </div>
+        )}
+
         {/* Credentials Display Box */}
         <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -127,7 +135,7 @@ You can track milestone progress, inspect live task updates, access project deli
                 <UserCheck className="w-3 h-3 text-primary" /> Client Access ID
               </span>
               <div className="h-8 px-3 rounded-md bg-slate-900 border border-slate-800 flex items-center justify-between text-xs font-mono font-bold text-foreground select-all">
-                <span>{credentials.clientId}</span>
+                <span>{credentials?.clientId || "Loading..."}</span>
               </div>
             </div>
 
@@ -136,7 +144,7 @@ You can track milestone progress, inspect live task updates, access project deli
                 <Key className="w-3 h-3 text-emerald-400" /> Access Password / Passcode
               </span>
               <div className="h-8 px-3 rounded-md bg-slate-900 border border-slate-800 flex items-center justify-between text-xs font-mono font-bold text-emerald-400 select-all">
-                <span>{credentials.accessCode}</span>
+                <span>{credentials?.accessCode || "Loading..."}</span>
               </div>
             </div>
           </div>
@@ -177,7 +185,7 @@ You can track milestone progress, inspect live task updates, access project deli
         <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
           <Button
             onClick={copyFullInviteMessage}
-            disabled={!shareUrl}
+            disabled={!shareUrl || !credentials}
             className="w-full sm:flex-1 h-9 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow flex items-center justify-center gap-1.5"
           >
             {copiedFullInvite ? (

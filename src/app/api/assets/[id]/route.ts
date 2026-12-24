@@ -1,22 +1,19 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, isUuid } from "@/lib/auth"
 
 export async function DELETE(
-  request: Request,
+  _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient()
-  const { data: { session } } = await supabase.auth.getSession()
-
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const params = await context.params
   const id = params.id
 
-  if (!id) {
-    return NextResponse.json({ error: "Missing id" }, { status: 400 })
+  if (!id || !isUuid(id)) {
+    return NextResponse.json({ error: "Invalid asset ID" }, { status: 400 })
   }
 
   const { error } = await supabase
@@ -25,7 +22,7 @@ export async function DELETE(
     .eq("id", id)
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: "Failed to delete asset" }, { status: 500 })
   }
 
   return NextResponse.json({ success: true })

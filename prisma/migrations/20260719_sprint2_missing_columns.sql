@@ -2,7 +2,7 @@
 -- deMONK Studio OS — COMPLETE FIX Migration v3
 -- Uses TEXT for IDs (matching the existing DB schema)
 -- Paste into Supabase SQL Editor → Run
--- https://supabase.com/dashboard/project/zrinrtobzklsqjcuyjms/sql/new
+-- https://supabase.com/dashboard/project/<your-project-ref>/sql/new
 -- ================================================================
 
 -- ── FIX 1: Add missing DEFAULT to existing tables ────────────────

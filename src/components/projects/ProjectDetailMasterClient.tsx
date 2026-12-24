@@ -20,7 +20,6 @@ import { ProjectActivityTimeline } from "@/components/projects/ProjectActivityTi
 import { ChangeRequestModal } from "@/components/projects/ChangeRequestModal"
 import { ProjectRetrospectiveView } from "@/components/projects/ProjectRetrospectiveView"
 import { ProjectBenchmarkCard } from "@/components/projects/ProjectBenchmarkCard"
-import { generateClientCredentials } from "@/lib/client_portal_security"
 import {
   calculateProjectHealth,
   calculateScopeVariance,
@@ -751,13 +750,15 @@ export function ProjectDetailMasterClient({
 
         {/* ── TAB 4: CLIENT & CONTRACTS & DISCUSSION HUB ── */}
         <TabsContent value="client" className="space-y-6 animate-fade-in mt-0">
-          <ShareLinkClient
-            projectId={projectState.id}
-            quotedPrice={quotedPrice}
-            clientId={client?.id || null}
-            clientName={client?.name || null}
-            projectName={projectState.name}
-          />
+          {(role === "DIRECTOR" || role === "PM") && (
+            <ShareLinkClient
+              projectId={projectState.id}
+              quotedPrice={quotedPrice}
+              clientId={client?.id || null}
+              clientName={client?.name || null}
+              projectName={projectState.name}
+            />
+          )}
 
           <ProjectDiscussionHub
             projectId={projectState.id}
@@ -769,8 +770,8 @@ export function ProjectDetailMasterClient({
             assets={initialAssets}
             contracts={contracts}
             initialReviews={reviews}
-            expectedClientId={generateClientCredentials(projectState.name, client?.name || "Client Partner").clientId}
-            expectedAccessCode={generateClientCredentials(projectState.name, client?.name || "Client Partner").accessCode}
+            expectedClientId={client?.id || projectState.id}
+            expectedAccessCode=""
           />
 
           <ClientReviewPanel

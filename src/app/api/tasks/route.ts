@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, isUuid } from "@/lib/auth"
+import { createTaskSchema, validationErrorMessage } from "@/lib/validators"
 
 export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
   const { searchParams } = new URL(req.url)
   const projectId = searchParams.get("projectId")
   const stageId   = searchParams.get("stageId")
+  if (projectId && !isUuid(projectId)) return NextResponse.json({ error: "Invalid projectId" }, { status: 400 })
+  if (stageId && !isUuid(stageId))     return NextResponse.json({ error: "Invalid stageId" }, { status: 400 })
 
   let query = supabase
     .from("tasks")
@@ -18,20 +21,21 @@ export async function GET(req: NextRequest) {
   if (stageId)   query = query.eq("stage_id", stageId)
 
   const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data)
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
 
-  const body = await req.json()
-  const { projectId, stageId, name, estimatedHours, assignedTo, startDate, dueDate } = body
-  if (!name?.trim() || !projectId) {
-    return NextResponse.json({ error: "name and projectId required" }, { status: 400 })
+  const rawBody = await req.json()
+  const parsed = createTaskSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json({ error: validationErrorMessage(parsed.error) }, { status: 400 })
   }
+  const { projectId, stageId, name, estimatedHours, assignedTo, startDate, dueDate } = parsed.data
 
   const now = new Date().toISOString()
 
@@ -39,10 +43,10 @@ export async function POST(req: NextRequest) {
     id:              crypto.randomUUID(),
     project_id:      projectId,
     stage_id:        stageId ?? null,
-    name:            name.trim(),
-    estimated_hours: estimatedHours ?? 1,
-    hours_logged:    0,
-    status:          "NOT_STARTED",
+    name,
+    estimated_hours: estimatedHours,
+    actual_hours:    0,
+    status:          "TODO",
     assigned_to:     assignedTo ?? null,
     start_date:      startDate ?? null,
     due_date:        dueDate ?? null,
@@ -50,6 +54,6 @@ export async function POST(req: NextRequest) {
     updated_at:      now,
   }).select().single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
 }

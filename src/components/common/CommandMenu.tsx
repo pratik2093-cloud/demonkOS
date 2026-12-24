@@ -90,10 +90,11 @@ export function CommandMenu() {
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [isOpen])
 
-  // Reset selection index when query changes
-  useEffect(() => {
+  const [prevQuery, setPrevQuery] = useState(query)
+  if (prevQuery !== query) {
+    setPrevQuery(query)
     setSelectedIndex(0)
-  }, [query])
+  }
 
   const handleSelect = useCallback((item: SearchItem) => {
     setIsOpen(false)

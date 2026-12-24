@@ -380,7 +380,7 @@ export function ProjectDiscussionHub({
                       <span className="text-[10px] text-primary font-bold block">
                         Replying to {replyingTo.reviewer_name}:
                       </span>
-                      <p className="text-[11px] text-muted-foreground truncate">"{replyingTo.comment}"</p>
+                      <p className="text-[11px] text-muted-foreground truncate">&quot;{replyingTo.comment}&quot;</p>
                     </div>
                     <Button
                       size="sm"
@@ -510,6 +510,7 @@ export function ProjectDiscussionHub({
             >
               <ClientPortalWorkspaceClient
                 token={shareToken || "preview-token"}
+                initialAuthenticated={true}
                 project={{
                   id: projectId,
                   name: projectName,
@@ -528,8 +529,6 @@ export function ProjectDiscussionHub({
                 initialAssets={assets}
                 initialContracts={contracts}
                 initialReviews={reviews}
-                expectedClientId={expectedClientId}
-                expectedAccessCode={expectedAccessCode}
               />
             </div>
           </CardContent>

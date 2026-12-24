@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getContractors, addContractor, deleteContractor, bookContractor, DesignPillar } from "@/lib/resources_store"
+import { requireAuth, requireRole } from "@/lib/auth"
 
 export async function GET(_req: NextRequest) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
   const contractors = getContractors()
   return NextResponse.json(contractors)
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
   try {
     const body = await req.json()
 
@@ -58,11 +63,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(updated, { status: 200 })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
 
 export async function DELETE(req: NextRequest) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(req.url)
     const id = searchParams.get("id")
@@ -73,6 +80,6 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, deletedId: id })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

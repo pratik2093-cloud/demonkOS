@@ -211,7 +211,7 @@ export function calculateProjectHealth(params: {
   }
 
   // 6. Finance & Invoicing Delays
-  const overdueInvoices = invoices.filter(i => (i.status === "OVERDUE" || (i.status === "SENT" && i.due_date && i.due_date < now)))
+  const overdueInvoices = invoices.filter(i => (i.status === "OVERDUE" || (i.status === "INVOICE_SENT" && i.due_date && i.due_date < now)))
   const overdueInvoicesTotal = overdueInvoices.reduce((sum, i) => sum + Number(i.total_amount || i.amount || 0), 0)
 
   if (overdueInvoices.length > 0) {

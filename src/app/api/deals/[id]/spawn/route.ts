@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import crypto from "crypto"
 import { MASTER_TEMPLATES, getMonkBlueprintForService } from "@/lib/templates"
 import { calculateStage, calculateWaterfall } from "@/lib/pricing"
 import { getMemoryDeal, saveMemoryDeal } from "@/lib/deals_store"
+import { requireRole } from "@/lib/auth"
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireRole(["DIRECTOR", "PM"])
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   // 1. Resolve Deal info (try memory first, then Supabase contracts / projects)
   let deal = getMemoryDeal(id)
@@ -190,7 +191,7 @@ export async function POST(
     await supabase.from("invoices").insert({
       id: crypto.randomUUID(),
       project_id: projectId,
-      invoice_number: `INV-2026-${String(Math.floor(Math.random() * 9000) + 1000)}`,
+      invoice_number: `INV-2026-${String(crypto.randomInt(1000, 10000))}`,
       milestone_name: ms.label,
       amount: amount,
       total_amount: amount + gst,
@@ -201,16 +202,17 @@ export async function POST(
     })
   }
 
-  // 6. Update Contract in Supabase with project_id
+  // 6. Update Contract in Supabase with project_id (without .or() string interpolation)
   try {
+    const nowIso = new Date().toISOString()
     await supabase
       .from("contracts")
-      .update({
-        project_id: projectId,
-        status: "ACTIVE",
-        updated_at: new Date().toISOString(),
-      })
-      .or(`id.eq.${deal.id},project_id.eq.${projectId}`)
+      .update({ project_id: projectId, status: "ACTIVE", updated_at: nowIso })
+      .eq("id", deal.id)
+    await supabase
+      .from("contracts")
+      .update({ project_id: projectId, status: "ACTIVE", updated_at: nowIso })
+      .eq("project_id", projectId)
   } catch (err) {
     console.warn("Contract project_id update notice:", err)
   }

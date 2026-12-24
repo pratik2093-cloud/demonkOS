@@ -42,22 +42,44 @@ export function TimelogFormClient({ projects, currentUserId, currentUserName, pr
 
   // Load tasks when project changes
   useEffect(() => {
-    if (!projectId) { setTasks([]); setTaskId(""); setSubtasks([]); setSubTaskId(""); return }
-    setLoadingTasks(true)
+    let cancelled = false
+    if (!projectId) {
+      queueMicrotask(() => {
+        if (cancelled) return
+        setTasks([]); setTaskId(""); setSubtasks([]); setSubTaskId("")
+      })
+      return () => { cancelled = true }
+    }
+    queueMicrotask(() => { if (!cancelled) setLoadingTasks(true) })
     fetch(`/api/tasks?projectId=${projectId}`)
       .then(r => r.json())
-      .then(data => { setTasks(Array.isArray(data) ? data : []); setTaskId(""); setSubtasks([]); setSubTaskId("") })
-      .finally(() => setLoadingTasks(false))
+      .then(data => {
+        if (cancelled) return
+        setTasks(Array.isArray(data) ? data : []); setTaskId(""); setSubtasks([]); setSubTaskId("")
+      })
+      .finally(() => { if (!cancelled) setLoadingTasks(false) })
+    return () => { cancelled = true }
   }, [projectId])
 
   // Load subtasks when task changes
   useEffect(() => {
-    if (!taskId) { setSubtasks([]); setSubTaskId(""); return }
-    setLoadingSubtasks(true)
+    let cancelled = false
+    if (!taskId) {
+      queueMicrotask(() => {
+        if (cancelled) return
+        setSubtasks([]); setSubTaskId("")
+      })
+      return () => { cancelled = true }
+    }
+    queueMicrotask(() => { if (!cancelled) setLoadingSubtasks(true) })
     fetch(`/api/subtasks?taskId=${taskId}`)
       .then(r => r.json())
-      .then(data => { setSubtasks(Array.isArray(data) ? data : []); setSubTaskId("") })
-      .finally(() => setLoadingSubtasks(false))
+      .then(data => {
+        if (cancelled) return
+        setSubtasks(Array.isArray(data) ? data : []); setSubTaskId("")
+      })
+      .finally(() => { if (!cancelled) setLoadingSubtasks(false) })
+    return () => { cancelled = true }
   }, [taskId])
 
   // Timer

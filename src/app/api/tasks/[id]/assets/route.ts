@@ -1,19 +1,22 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { requireAuth, isSafeHttpUrl, isUuid } from "@/lib/auth"
 
 type Params = Promise<{ id: string }>
 
 export async function POST(req: NextRequest, { params }: { params: Params }) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+  const { supabase } = auth.ctx
   const { id: taskId } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!isUuid(taskId)) {
+    return NextResponse.json({ error: "Invalid task ID" }, { status: 400 })
+  }
 
   const body = await req.json()
   const { name, url, assetType, category, projectId } = body
 
-  if (!url?.trim()) {
-    return NextResponse.json({ error: "Asset URL is required" }, { status: 400 })
+  if (!url?.trim() || !isSafeHttpUrl(url)) {
+    return NextResponse.json({ error: "Valid http:// or https:// asset URL is required" }, { status: 400 })
   }
 
   // If projectId is not provided, look it up from the task
@@ -41,7 +44,7 @@ export async function POST(req: NextRequest, { params }: { params: Params }) {
 
   const { data, error } = await supabase.from("assets").insert(newAsset).select().single()
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 
   return NextResponse.json(data || newAsset, { status: 201 })
