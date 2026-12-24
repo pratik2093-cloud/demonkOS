@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import {
   X,
   CheckSquare,
@@ -118,6 +120,7 @@ export function TaskDetailDrawer({
   // Active Timer state
   const [isTiming, setIsTiming] = useState(false)
   const [timerSecs, setTimerSecs] = useState(0)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
   useEffect(() => {
     let interval: NodeJS.Timeout
@@ -410,14 +413,23 @@ export function TaskDetailDrawer({
   }
 
   // ── Delete Task ──
-  const handleDeleteTask = async () => {
-    if (!confirm(`Are you sure you want to delete "${task.name}"?`)) return
+  const handleDeleteTask = () => {
+    setConfirmDeleteOpen(true)
+  }
+
+  const confirmDeleteTask = async () => {
     try {
-      await fetch(`/api/tasks/${task.id}`, { method: "DELETE" })
+      const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" })
+      if (!res.ok) {
+        toast.error("Failed to delete task")
+        return
+      }
+      toast.success("Task deleted")
       onTaskDeleted?.(task.id)
       onClose()
     } catch (err) {
       console.error("Delete task error:", err)
+      toast.error("Failed to delete task")
     }
   }
 
@@ -908,6 +920,14 @@ export function TaskDetailDrawer({
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Delete task?"
+        description={`Are you sure you want to delete "${task.name}"? Subtasks and comments inside it may also be removed.`}
+        onConfirm={confirmDeleteTask}
+      />
     </div>
   )
 }

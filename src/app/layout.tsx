@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next"
+import { Toaster } from "sonner"
 import "./globals.css"
 
 export const viewport: Viewport = {
@@ -12,7 +13,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "deMONK Studio OS",
   description: "Multidisciplinary Design Studio Operating System for Brand, Digital UI/UX, and Industrial Design",
-  manifest: "/manifest.json",
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -44,6 +45,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
         {children}
+        <Toaster theme="dark" position="bottom-right" richColors closeButton />
       </body>
     </html>
   )

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import {
   Plus,
   Trash2,
@@ -78,6 +80,7 @@ export function ExpenseTrackerClient({
   const [currency, setCurrency] = useState<CurrencyCode>("INR")
   const [receiptUrl, setReceiptUrl] = useState("")
   const [paymentRef, setPaymentRef] = useState("")
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
   const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0)
   const netMargin = quotedPrice - totalExpenses
@@ -136,12 +139,20 @@ export function ExpenseTrackerClient({
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this expense?")) return
+  const handleDelete = (id: string) => {
+    setPendingDeleteId(id)
+  }
+
+  const confirmDeleteExpense = async () => {
+    if (!pendingDeleteId) return
+    const id = pendingDeleteId
     const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" })
     if (res.ok) {
       updateExpensesState(expenses.filter(e => e.id !== id))
+      toast.success("Expense deleted")
       router.refresh()
+    } else {
+      toast.error("Failed to delete expense")
     }
   }
 
@@ -397,6 +408,14 @@ export function ExpenseTrackerClient({
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={!!pendingDeleteId}
+        onOpenChange={(open) => !open && setPendingDeleteId(null)}
+        title="Delete expense?"
+        description="This will permanently remove this expense record from the project ledger."
+        onConfirm={confirmDeleteExpense}
+      />
     </div>
   )
 }

@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import {
   DEFAULT_LEGAL_CLAUSES,
   LegalClause,
@@ -47,6 +49,7 @@ export function LegalClauseCms() {
   const [version, setVersion] = useState("v1.0")
   const [content, setContent] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
   const filteredClauses = clauses.filter(c => {
     const matchCat = activeCategory === "ALL" || c.category === activeCategory
@@ -94,10 +97,20 @@ export function LegalClauseCms() {
     }
   }
 
-  const handleDeleteClause = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this legal clause?")) return
-    await fetch(`/api/vault/clauses/${id}`, { method: "DELETE" })
-    setClauses(clauses.filter(c => c.id !== id))
+  const handleDeleteClause = (id: string) => {
+    setPendingDeleteId(id)
+  }
+
+  const confirmDeleteClause = async () => {
+    if (!pendingDeleteId) return
+    const id = pendingDeleteId
+    const res = await fetch(`/api/vault/clauses/${id}`, { method: "DELETE" })
+    if (!res.ok) {
+      toast.error("Failed to delete legal clause")
+      return
+    }
+    setClauses(prev => prev.filter(c => c.id !== id))
+    toast.success("Legal clause deleted")
   }
 
   return (
@@ -303,6 +316,14 @@ export function LegalClauseCms() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!pendingDeleteId}
+        onOpenChange={(open) => !open && setPendingDeleteId(null)}
+        title="Delete legal clause?"
+        description="This will remove the clause from the vault. Existing signed contracts are unaffected."
+        onConfirm={confirmDeleteClause}
+      />
     </div>
   )
 }

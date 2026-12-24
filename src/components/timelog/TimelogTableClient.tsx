@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Trash2, Loader2, Filter, Clock, Search, FolderKanban, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 
 interface Log {
   id: string
@@ -55,6 +57,7 @@ export function TimelogTableClient({
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [deleting, setDeleting] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; ownerId: string } | null>(null)
 
   useEffect(() => {
     setLogs(initialLogs)
@@ -97,13 +100,26 @@ export function TimelogTableClient({
     .reduce((s, l) => s + Number(l.hours_logged || 0), 0)
   const billableRatio = totalFiltered > 0 ? (billableFiltered / totalFiltered) * 100 : 0
 
-  const deleteLog = async (id: string, ownerId: string) => {
+  const deleteLog = (id: string, ownerId: string) => {
     if (!isDirectorOrPM && ownerId !== currentUserId) return
-    if (!confirm("Are you sure you want to delete this time entry?")) return
+    setPendingDelete({ id, ownerId })
+  }
+
+  const confirmDeleteLog = async () => {
+    if (!pendingDelete) return
+    const { id } = pendingDelete
     setDeleting(id)
-    await fetch(`/api/timelogs/${id}`, { method: "DELETE" })
-    setLogs(prev => prev.filter(l => l.id !== id))
-    setDeleting(null)
+    try {
+      const res = await fetch(`/api/timelogs/${id}`, { method: "DELETE" })
+      if (!res.ok) {
+        toast.error("Failed to delete time entry")
+        return
+      }
+      setLogs(prev => prev.filter(l => l.id !== id))
+      toast.success("Time entry deleted")
+    } finally {
+      setDeleting(null)
+    }
   }
 
   return (
@@ -271,6 +287,14 @@ export function TimelogTableClient({
           </div>
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title="Delete time entry?"
+        description="This will permanently remove the logged hours from this project."
+        onConfirm={confirmDeleteLog}
+      />
     </Card>
   )
 }
